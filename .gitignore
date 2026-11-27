@@ -1,0 +1,7 @@
+secrets.h
+build/
+*.bin
+*.elf
+*.map
+# vorgebaute Firmware darf ins Repo
+!firmware/*.bin
