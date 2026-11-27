@@ -121,6 +121,11 @@ kommen.
 
 `secrets.h` ist per `.gitignore` ausgeschlossen und gehört **nicht** ins Repo.
 
+> **Warum hier keine fertige `.bin` liegt:** WLAN- und OTA-Passwort werden
+> beim Kompilieren fest in die Firmware geschrieben. Ein veröffentlichtes
+> Binary würde diese Zugangsdaten im Klartext mitliefern. Deshalb: Quellcode
+> veröffentlichen, Firmware selbst bauen.
+
 ### 3.3 Kommandozeile
 
 ```bash
