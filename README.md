@@ -17,6 +17,11 @@ Gelenk 2  9G Micro Servo 360°            → GPIO 10
 Greifer   9G Micro Servo 180°            → GPIO 11
 ```
 
+**Schnellstart:** verkabeln (Abschnitt 2) → `secrets.h` anlegen (3.2) →
+`arduino-cli compile --fqbn esp32:esp32:esp32c6:ZigbeeMode=ed,PartitionScheme=custom .`
+→ flashen (3.3) → Web-UI auf `http://robotarm.local:8088` → für Zigbee:
+Converter einbinden, Permit Join öffnen, Button **ZIGBEE-MODUS** (Abschnitt 5).
+
 ---
 
 ## 1. Stückliste
@@ -172,40 +177,10 @@ Erfolg **nur** über die Versionskonstante in `/state` prüfen — die
 | `/state` | JSON: Positionen, `ver`, `boots`, `rst` (Reset-Grund) |
 | `/log` | Ringpuffer der letzten 24 API-Aufrufe |
 | `/update` | Firmware-Upload per Browser |
+| `/mode?zb=1` | wechselt in den Zigbee-Modus (Reboot) |
 
 Werte: Base/Gelenk 1/2 **−100…100** (Prozent, Vorzeichen = Richtung),
 Greifer **0…180** (Grad).
-
-### 4.1 Zigbee-Modus
-
-Im Zigbee-Modus läuft kein WLAN-Stack. Das Gerät meldet sich als Endgerät mit
-Hersteller `erforscht` und Modell `LOneArm` an.
-
-| EP | Typ | Datenpunkt | Bereich | Bedeutung |
-|---|---|---|---|---|
-| 1 | Analog Output | `base` | −100…100 | Fahrgeschwindigkeit Basis |
-| 2 | Analog Output | `j1` | −100…100 | Gelenk 1 |
-| 3 | Analog Output | `j2` | −100…100 | Gelenk 2 |
-| 4 | Analog Output | `grip` | 0…180 | Greiferwinkel |
-| 5 | Analog Output | `auto` | 0/1 | AUTO-Modus |
-| 6 | Analog Output | `wlan` | 0/1 | **1 = zurück in den WLAN-Modus** |
-| 11–14 | Analog Input | `base_ist`, `j1_ist`, `j2_ist`, `grip_ist` | | Istwerte |
-
-**Sicherheit:** Ohne neuen Fahrbefehl stoppen Basis und Gelenke nach **8 s**
-automatisch. Kommt innerhalb von **180 s** kein Netz zustande, bootet das Gerät
-selbstständig in den WLAN-Modus zurück.
-
-Umschalten:
-
-- WLAN → Zigbee: Button **ZIGBEE-MODUS** in der Web-UI (vorher Permit-Join im
-  ioBroker-Zigbee-Adapter öffnen).
-- Zigbee → WLAN: Datenpunkt `wlan` auf `1` setzen (Gerät startet neu).
-
-Nach dem ersten Pairing merkt sich das Gerät die Netzparameter: der Wechsel
-zurück in den Zigbee-Modus braucht **keinen** erneuten Permit-Join, das Gerät
-joint von selbst (verifiziert). Datenspunkte in ioBroker:
-`zigbee.0.<ieee>.base`, `.j1`, `.j2`, `.grip`, `.auto`, `.wlan` sowie
-`.base_ist`, `.j1_ist`, `.j2_ist`, `.grip_ist`.
 
 **AUTO-Modus:** alle 3–10 Minuten eine Episode von 5–15 s, ein bis drei
 Gelenke gleichzeitig plus Greifer. Die Basis pendelt um die Mitte
@@ -220,7 +195,107 @@ einen Stromausfall.
 
 ---
 
-## 5. Bekannte Fallstricke
+## 5. Zigbee-Integration (ioBroker)
+
+Im Zigbee-Modus läuft kein WLAN-Stack. Das Gerät meldet sich als Endgerät mit
+Hersteller `erforscht` und Modell `LOneArm`. Der mitgelieferte Konverter
+`iobroker/robotarm-converter.js` erzeugt daraus schreibbare Datenpunkte —
+ohne ihn erscheint das Gerät als *unsupported*.
+
+### 5.1 Voraussetzungen
+
+- ioBroker mit `zigbee`-Adapter **≥ 3.5** (getestet mit 3.5.5) und laufendem
+  Koordinator (EZSP, ConBee, zStack — jeder Standard-Koordinator geht)
+- Firmware mit `ZigbeeMode=ed` gebaut (Abschnitt 3.3), Partitionstabelle
+  `custom` mit `zb_storage` (per USB geflasht)
+- Der Konverter muss geladen sein, **bevor** das Gerät joint
+
+### 5.2 Converter einbinden
+
+**Variante A — als einziger externer Konverter:**
+
+1. `iobroker/robotarm-converter.js` nach
+   `/opt/iobroker/iobroker-data/zigbee_0/` kopieren
+2. Instanz-Einstellungen → *Externe Konverter* (`external`) auf
+   `robotarm-converter.js` setzen
+3. Zigbee-Adapter neu starten
+
+**Variante B — in eine bestehende `including.js` (so läuft es hier):**
+
+1. Inhalt der Datei ab `const ARM_OUT_EP` übernehmen und die Objektdefinition
+   mit `module.exports.push({ ... });` anhängen, statt
+   `module.exports = [{ ... }];`
+2. Adapter neu starten
+
+Im Log muss stehen:
+`Model LOneArm_erforscht defined in external converter ...`
+
+### 5.3 Pairing
+
+1. Zigbee-Instanz → Tab **Geräte** → *Permit join* (Netz für 60 s offen)
+2. Am Arm: Web-UI → Button **ZIGBEE-MODUS**, oder
+   `curl "http://<ip>:8088/mode?zb=1"`
+3. Im Log erscheint:
+   `Starting interview of 'unknown (0x…)'` →
+   `Successfully interviewed 'LOneArm_erforscht'`
+4. Gerät bei Bedarf umbenennen und Raum zuweisen
+
+Nur der **erste** Join braucht ein offenes Netz. Danach merkt sich das Gerät
+die Netzparameter und joint nach jedem Reboot selbstständig (verifiziert).
+
+### 5.4 Datenpunkte
+
+| EP | Typ | Datenpunkt | Bereich | Bedeutung |
+|---|---|---|---|---|
+| 1 | Analog Output | `base` | −100…100 | Fahrgeschwindigkeit Basis |
+| 2 | Analog Output | `j1` | −100…100 | Gelenk 1 |
+| 3 | Analog Output | `j2` | −100…100 | Gelenk 2 |
+| 4 | Analog Output | `grip` | 0…180 | Greiferwinkel |
+| 5 | Analog Output | `auto` | 0/1 | AUTO-Modus |
+| 6 | Analog Output | `wlan` | 0/1 | **1 = zurück in den WLAN-Modus** |
+| 11–14 | Analog Input | `base_ist`, `j1_ist`, `j2_ist`, `grip_ist` | | Istwerte |
+
+Vollständige IDs: `zigbee.0.<ieee>.base` usw., z. B.
+`zigbee.0.e8f60afffefd3000.grip`.
+
+**Sicherheit:** Ohne neuen Fahrbefehl stoppen Basis und Gelenke nach **8 s**
+automatisch. Kommt innerhalb von **180 s** kein Netz zustande, bootet das Gerät
+in den WLAN-Modus zurück. Beides ist Absicht.
+
+### 5.5 Beispiel: Bewegung per Radar auslösen
+
+```js
+// Radar Arbeitszimmer -> Arm dreht 3 s nach links, dann Stop
+on({ id: 'zigbee.0.<RADAR_IEEE>.occupancy', val: true }, () => {
+  setState('zigbee.0.<ARM_IEEE>.base', -40);
+  setTimeout(() => setState('zigbee.0.<ARM_IEEE>.base', 0), 3000);
+});
+```
+
+Der 8-s-Timeout im Gerät ist nur die zweite Sicherung — ein Skript sollte
+immer selbst auf `0` zurückstellen. Für den Greifer reicht ein einzelner
+`setState(...grip, 120)`; der Winkel bleibt stehen.
+
+### 5.6 Zurück ins WLAN
+
+`zigbee.0.<ieee>.wlan = 1` → das Gerät rebootet, die Web-UI ist wieder unter
+`http://robotarm.local:8088` erreichbar. Von dort führt der Button
+**ZIGBEE-MODUS** zurück (Rejoin ohne Permit Join).
+
+### 5.7 Wenn nichts ankommt
+
+- **Gerät erscheint nicht:** Permit Join wirklich offen? Firmware mit
+  `ZigbeeMode=ed` gebaut? Serielles Log (`rst`, `boots`) prüfen.
+- **Gerät ist „unsupported“:** Converter nicht geladen (Log) oder
+  `zigbeeModel`/`fingerprint` passen nicht.
+- **Befehle kommen verzögert:** mehrere Schreibvorgänge in kurzer Folge stauen
+  sich; 1–2 s Abstand halten.
+- **Gerät springt nach 3 min ins WLAN:** kein Join zustande gekommen — das ist
+  der Notfallpfad, kein Defekt.
+
+---
+
+## 6. Bekannte Fallstricke
 
 1. **LEDC kann nur 14 Bit.** `ledcAttach(pin, 50, 16)` schlägt auf
    ESP32/S3/C6 fehl → kein PWM, Servo bewegt sich nie. Immer 14 Bit.
@@ -246,12 +321,13 @@ einen Stromausfall.
 
 ---
 
-## 6. Dateien
+## 7. Dateien
 
 | Datei | Inhalt |
 |---|---|
 | `robotarm.ino` | komplette Firmware (Web-UI, API, AUTO, OTA, Zigbee) |
 | `partitions.csv` | 4-MB-Tabelle: 2 App-Slots (OTA) + `zb_storage` für Zigbee |
+| `iobroker/robotarm-converter.js` | externer Konverter für ioBroker.zigbee |
 | `secrets.h.example` | Vorlage für WLAN-/OTA-Zugang |
 | `.gitignore` | schließt `secrets.h` und Build-Artefakte aus |
 
