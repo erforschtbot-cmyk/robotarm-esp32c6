@@ -201,6 +201,12 @@ Umschalten:
   ioBroker-Zigbee-Adapter öffnen).
 - Zigbee → WLAN: Datenpunkt `wlan` auf `1` setzen (Gerät startet neu).
 
+Nach dem ersten Pairing merkt sich das Gerät die Netzparameter: der Wechsel
+zurück in den Zigbee-Modus braucht **keinen** erneuten Permit-Join, das Gerät
+joint von selbst (verifiziert). Datenspunkte in ioBroker:
+`zigbee.0.<ieee>.base`, `.j1`, `.j2`, `.grip`, `.auto`, `.wlan` sowie
+`.base_ist`, `.j1_ist`, `.j2_ist`, `.grip_ist`.
+
 **AUTO-Modus:** alle 3–10 Minuten eine Episode von 5–15 s, ein bis drei
 Gelenke gleichzeitig plus Greifer. Die Basis pendelt um die Mitte
 (max. ±120°) und fährt am Ende zurück.
