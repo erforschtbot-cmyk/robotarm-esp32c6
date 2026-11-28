@@ -1,13 +1,20 @@
 // ============================================================
-// L One Robotic Arm 2.0 - ESP32-C6 Controller  (v3)
+// L One Robotic Arm 2.0 - ESP32-C6 Controller  (v4)
 //
 //   Base      = TT-Getriebemotor  -> DRV8833 (GPIO 4 PWM / GPIO 5 PWM)
 //   Gelenk 1  = 9G Servo 360°     -> GPIO 6
 //   Gelenk 2  = 9G Servo 360°     -> GPIO 10
 //   Greifer   = 9G Servo 180°     -> GPIO 11
 //
-// Web-UI auf Port 8088 (AP "RobotArm" / 12345678)
-// Inkl. AUTO-Modus: zufaellige, fliessende Bewegungen
+// Zwei Betriebsmodi, umschaltbar zur Laufzeit (NVS "mode"):
+//   MODE_WIFI   = Web-UI auf Port 8088 + OTA
+//   MODE_ZIGBEE = Zigbee-Endgeraet am ioBroker-Zigbee-Adapter
+//
+// Umschalten:
+//   WLAN  -> Zigbee : Button "ZIGBEE-MODUS" in der Web-UI
+//   Zigbee -> WLAN  : Datenpunkt "wlan" = 1 (Analog-Output, EP 6)
+//   Notfall: kommt in Zigbee nach 180 s keine Verbindung zustande,
+//            bootet das Geraet selbststaendig zurueck in den WLAN-Modus.
 // ============================================================
 
 #include <WiFi.h>
@@ -18,14 +25,29 @@
 #include <Update.h>
 #include "esp_timer.h"
 #include "driver/gpio.h"
+#include "sdkconfig.h"
 #include "secrets.h"
 
+// Zigbee-Code nur, wenn der Core mit Zigbee-Modus gebaut wird
+// (CONFIG_ZB_ENABLED steht bei C6 auch ohne Zigbee-Modus auf 1)
+#if defined(ZIGBEE_MODE_ED) || defined(ZIGBEE_MODE_ZCZR)
+#define ARM_HAS_ZIGBEE 1
+#include <Zigbee.h>
+#else
+#define ARM_HAS_ZIGBEE 0
+#endif
+
 // ---------------- Pins ----------------
-const char *FW_VERSION = "v3.8";
+const char *FW_VERSION = "v4.0";
 const int M_PWM = 4, M_DIR = 5;
 const int S_J1  = 6;
 const int S_J2  = 10;
 const int S_GRIP = 11;
+
+// ---------------- Betriebsmodus ----------------
+#define MODE_WIFI   0
+#define MODE_ZIGBEE 1
+uint8_t g_mode = MODE_WIFI;
 
 // ---------------- Feste Geschwindigkeiten ----------------
 const int SPEED_BASE = 70;   // %
@@ -113,6 +135,15 @@ void applyAll() {
   g_us1 = 1500 + (constrain(g_j1, -100, 100) * 500) / 100;
   g_us2 = 1500 + (constrain(g_j2, -100, 100) * 500) / 100;
   g_us3 = 500 + (uint32_t)((constrain(g_grip, 0, 180) / 180.0f) * 2000.0f);
+}
+
+void stopMotors() {
+  g_auto = false;
+  returning = false;
+  g_inEp = false;
+  epBase = epJ1 = epJ2 = false;
+  g_base = 0; g_j1 = 0; g_j2 = 0;
+  applyAll();
 }
 
 // ---------------- AUTO-Logik ----------------
@@ -214,6 +245,164 @@ void autoTick() {
   applyAll();
 }
 
+// ============================================================
+//  ZIGBEE-MODUS
+// ============================================================
+#if ARM_HAS_ZIGBEE
+
+// Endpunkte: 1-6 = Befehle (Analog Output), 11-14 = Istwerte (Analog Input)
+ZigbeeAnalog zbBase(1), zbJ1(2), zbJ2(3), zbGrip(4), zbAuto(5), zbWlan(6);
+ZigbeeAnalog zbBaseIst(11), zbJ1Ist(12), zbJ2Ist(13), zbGripIst(14);
+
+uint32_t g_zbCmdAt = 0;         // letzter Befehl (Watchdog)
+uint32_t g_zbDeadline = 0;      // Fallback nach dieser Zeit
+bool     g_zbBeginTried = false;
+uint32_t g_zbLastReport = 0;
+int      g_zbRep[4] = {9999, 9999, 9999, 9999};
+
+const uint32_t ZB_CMD_TIMEOUT_MS = 8000;    // ohne neuen Befehl -> Motoren stop
+const uint32_t ZB_FALLBACK_MS    = 180000;  // 3 min ohne Join -> zurueck zu WLAN
+
+void switchToMode(uint8_t m) {
+  prefs.putUChar("mode", m);
+  delay(200);
+  ESP.restart();
+}
+
+void zbManual() {
+  if (g_auto) {
+    g_auto = false;
+    prefs.putBool("auto", false);
+    returning = false;
+    g_inEp = false;
+  }
+  g_zbCmdAt = millis();
+  g_lastMove = millis();
+  g_servoOn = true;
+}
+
+void onZbBase(float v) { zbManual(); g_base = constrain((int)lroundf(v), -100, 100); applyAll(); }
+void onZbJ1(float v)   { zbManual(); g_j1   = constrain((int)lroundf(v), -100, 100); applyAll(); }
+void onZbJ2(float v)   { zbManual(); g_j2   = constrain((int)lroundf(v), -100, 100); applyAll(); }
+void onZbGrip(float v) { zbManual(); g_grip = constrain((int)lroundf(v), 0, 180); prefs.putInt("grip", g_grip); applyAll(); }
+
+void onZbAuto(float v) {
+  bool a = v >= 0.5f;
+  if (a && !g_auto) { g_nextEpAt = 0; g_lastMs = millis(); }
+  if (!a) stopMotors();
+  g_auto = a;
+  prefs.putBool("auto", a);
+}
+
+void onZbWlan(float v) {
+  if (v >= 0.5f) {
+    stopMotors();
+    prefs.putUChar("mode", MODE_WIFI);
+    delay(300);
+    ESP.restart();
+  }
+}
+
+void startZigbee() {
+  Serial.println(F("=== MODUS: ZIGBEE ==="));
+
+  zbBase.setManufacturerAndModel("erforscht", "LOneArm");
+  zbBase.setVersion(40);
+  zbBase.addAnalogOutput();
+  zbBase.setAnalogOutputMinMax(-100, 100);
+  zbBase.setAnalogOutputResolution(1);
+  zbBase.onAnalogOutputChange(onZbBase);
+
+  zbJ1.addAnalogOutput();
+  zbJ1.setAnalogOutputMinMax(-100, 100);
+  zbJ1.setAnalogOutputResolution(1);
+  zbJ1.onAnalogOutputChange(onZbJ1);
+
+  zbJ2.addAnalogOutput();
+  zbJ2.setAnalogOutputMinMax(-100, 100);
+  zbJ2.setAnalogOutputResolution(1);
+  zbJ2.onAnalogOutputChange(onZbJ2);
+
+  zbGrip.addAnalogOutput();
+  zbGrip.setAnalogOutputMinMax(0, 180);
+  zbGrip.setAnalogOutputResolution(1);
+  zbGrip.onAnalogOutputChange(onZbGrip);
+
+  zbAuto.addAnalogOutput();
+  zbAuto.setAnalogOutputMinMax(0, 1);
+  zbAuto.setAnalogOutputResolution(1);
+  zbAuto.onAnalogOutputChange(onZbAuto);
+
+  zbWlan.addAnalogOutput();
+  zbWlan.setAnalogOutputMinMax(0, 1);
+  zbWlan.setAnalogOutputResolution(1);
+  zbWlan.onAnalogOutputChange(onZbWlan);
+
+  zbBaseIst.addAnalogInput();
+  zbBaseIst.setAnalogInputMinMax(-100, 100);
+  zbBaseIst.setAnalogInputResolution(1);
+  zbJ1Ist.addAnalogInput();
+  zbJ1Ist.setAnalogInputMinMax(-100, 100);
+  zbJ1Ist.setAnalogInputResolution(1);
+  zbJ2Ist.addAnalogInput();
+  zbJ2Ist.setAnalogInputMinMax(-100, 100);
+  zbJ2Ist.setAnalogInputResolution(1);
+  zbGripIst.addAnalogInput();
+  zbGripIst.setAnalogInputMinMax(0, 180);
+  zbGripIst.setAnalogInputResolution(1);
+
+  Zigbee.addEndpoint(&zbBase);
+  Zigbee.addEndpoint(&zbJ1);
+  Zigbee.addEndpoint(&zbJ2);
+  Zigbee.addEndpoint(&zbGrip);
+  Zigbee.addEndpoint(&zbAuto);
+  Zigbee.addEndpoint(&zbWlan);
+  Zigbee.addEndpoint(&zbBaseIst);
+  Zigbee.addEndpoint(&zbJ1Ist);
+  Zigbee.addEndpoint(&zbJ2Ist);
+  Zigbee.addEndpoint(&zbGripIst);
+
+  Zigbee.setTimeout(30000);
+  g_zbDeadline = millis() + ZB_FALLBACK_MS;
+  g_zbCmdAt = millis();
+  g_zbBeginTried = true;
+
+  if (Zigbee.begin()) {
+    Serial.println(F("Zigbee: verbunden"));
+  } else {
+    Serial.println(F("Zigbee: kein Join (Netz offen?) - Fallback laeuft"));
+  }
+}
+
+void zigbeeTick() {
+  uint32_t now = millis();
+
+  // Istwerte 1x pro Sekunde melden, wenn geaendert
+  if (now - g_zbLastReport > 1000) {
+    g_zbLastReport = now;
+    int v[4] = {g_base, g_j1, g_j2, g_grip};
+    if (v[0] != g_zbRep[0]) { g_zbRep[0] = v[0]; zbBaseIst.setAnalogInput(v[0]); zbBaseIst.reportAnalogInput(); }
+    if (v[1] != g_zbRep[1]) { g_zbRep[1] = v[1]; zbJ1Ist.setAnalogInput(v[1]);   zbJ1Ist.reportAnalogInput(); }
+    if (v[2] != g_zbRep[2]) { g_zbRep[2] = v[2]; zbJ2Ist.setAnalogInput(v[2]);   zbJ2Ist.reportAnalogInput(); }
+    if (v[3] != g_zbRep[3]) { g_zbRep[3] = v[3]; zbGripIst.setAnalogInput(v[3]); zbGripIst.reportAnalogInput(); }
+  }
+
+  // Sicherheit: ohne neuen Befehl laufen die Motoren nicht endlos
+  if (!g_auto && (g_base || g_j1 || g_j2) && (now - g_zbCmdAt > ZB_CMD_TIMEOUT_MS)) {
+    g_base = g_j1 = g_j2 = 0;
+    applyAll();
+    Serial.println(F("Zigbee: Befehls-Timeout, Motoren stop"));
+  }
+
+  // Fallback: kein Netz -> zurueck in den WLAN-Modus
+  if (!Zigbee.connected() && now > g_zbDeadline) {
+    Serial.println(F("Zigbee: keine Verbindung, Fallback WLAN"));
+    stopMotors();
+    switchToMode(MODE_WIFI);
+  }
+}
+#endif  // ARM_HAS_ZIGBEE
+
 // ---------------- Web-UI ----------------
 const char PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
 <html><head><meta charset="utf-8">
@@ -238,6 +427,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 button{width:100%;padding:14px;border-radius:10px;border:1px solid #ff4d6d55;background:#1a0f14;color:#ff4d6d;font-family:inherit;font-size:14px;letter-spacing:2px;cursor:pointer;margin-bottom:10px}
 button:active{background:#2a1620}
 button.on{border-color:#2ecc7155;background:#0f1a13;color:#2ecc71}
+button.zb{border-color:#a78bfa55;background:#14101f;color:#a78bfa}
 .hint{font-size:11px;color:#54718c;margin-top:6px;letter-spacing:.5px}
 </style></head><body>
 <header><h1>ROBOT ARM</h1><div class="dot" id="d"></div></header>
@@ -255,6 +445,8 @@ button.on{border-color:#2ecc7155;background:#0f1a13;color:#2ecc71}
 <input type="range" id="grip" min="0" max="180" value="90">
 <div class="hint">0 = zu · 180 = offen</div></div>
 <button id="stop">ALLES STOP</button>
+<button class="zb" id="zb">ZIGBEE-MODUS</button>
+<div class="hint">Wechselt ins Zigbee-Netz (WLAN-UI geht aus). Zurueck ueber den Datenpunkt <b>wlan</b> = 1.</div>
 </div>
 <script>
 const el=id=>document.getElementById(id);
@@ -276,6 +468,11 @@ function toggleAuto(v){
 }
 el('auto').onclick=()=>toggleAuto(!auto);
 el('stop').onclick=()=>{if(auto)toggleAuto(false);['base','j1','j2'].forEach(id=>el(id).value=0);upd();send();};
+el('zb').onclick=()=>{
+  if(confirm('In den Zigbee-Modus wechseln?\nDas WLAN-Interface ist danach aus.\nZurueck ueber den Datenpunkt wlan = 1.')){
+    fetch('/mode?zb=1').then(()=>{document.body.innerHTML='<h1 style="padding:30px;color:#a78bfa">Zigbee-Modus startet ...</h1>';}).catch(()=>{});
+  }
+};
 setInterval(()=>{
   if(auto){
     fetch('/state').then(r=>r.json()).then(d=>{
@@ -319,9 +516,7 @@ void handleUploadDone() {
 void handleUploadData() {
   HTTPUpload &up = server.upload();
   if (up.status == UPLOAD_FILE_START) {
-    g_auto = false; returning = false; g_inEp = false;
-    g_base = 0; g_j1 = 0; g_j2 = 0;
-    applyAll();
+    stopMotors();
     Serial.printf("Update start: %s\n", up.filename.c_str());
     if (!Update.begin(UPDATE_SIZE_UNKNOWN)) Update.printError(Serial);
   } else if (up.status == UPLOAD_FILE_WRITE) {
@@ -343,7 +538,7 @@ void handleApi() {
   if (server.hasArg("auto")) {
     bool a = server.arg("auto").toInt() != 0;
     if (a && !g_auto) { g_nextEpAt = 0; g_lastMs = millis(); }
-    if (!a) { g_auto = false; returning = false; g_inEp = false; epBase = epJ1 = epJ2 = false; g_base = 0; g_j1 = 0; g_j2 = 0; }
+    if (!a) { stopMotors(); }
     g_auto = a;
     prefs.putBool("auto", g_auto);
   }
@@ -360,7 +555,7 @@ void handleApi() {
 void handleState() {  int b = g_base, a = g_j1, c = g_j2, d = g_grip;
   String j = String("{\"base\":") + b + ",\"j1\":" + a + ",\"j2\":" + c + ",\"grip\":" + d +
              ",\"auto\":\"" + (g_auto ? 1 : 0) + "\",\"ver\":\"" + FW_VERSION +
-             "\",\"boots\":" + g_boots + ",\"rst\":\"" + g_rstReason + "\"}";
+             "\",\"mode\":\"wifi\",\"boots\":" + g_boots + ",\"rst\":\"" + g_rstReason + "\"}";
   server.send(200, "application/json", j);
 }
 
@@ -379,9 +574,7 @@ void initNetServices() {
   ArduinoOTA.setHostname("robotarm");
   ArduinoOTA.setPassword(OTA_PASS);
   ArduinoOTA.onStart([]() {
-    g_auto = false; returning = false; g_inEp = false;
-    g_base = 0; g_j1 = 0; g_j2 = 0;
-    applyAll();
+    stopMotors();
     Serial.println(F("OTA-Update startet - Motoren gestoppt"));
   });
   ArduinoOTA.onEnd([]() { Serial.println(F("OTA fertig")); });
@@ -427,62 +620,8 @@ void ensureWifi() {
   }
 }
 
-void setup() {
-  Serial.begin(115200);
-  delay(800);
-  Serial.println();
-  Serial.println(F("=== ROBOT ARM v3 (AUTO) ==="));
-
-  pinMode(M_DIR, OUTPUT);
-  ledcAttach(M_PWM, 25000, 10);
-  ledcAttach(M_DIR, 25000, 10);
-  ledcWrite(M_PWM, 0);
-  ledcWrite(M_DIR, 0);
-
-  int sp[3] = {S_J1, S_J2, S_GRIP};
-  for (int i = 0; i < 3; i++) {
-    gpio_reset_pin((gpio_num_t)sp[i]);
-    gpio_set_direction((gpio_num_t)sp[i], GPIO_MODE_OUTPUT);
-    gpio_set_level((gpio_num_t)sp[i], 0);
-  }
-  esp_timer_create_args_t sa = {};
-  sa.callback = &servoPulse;
-  sa.name = "servo3";
-  esp_timer_create(&sa, &servo_timer);
-  esp_timer_start_periodic(servo_timer, 20000);
-
-  g_lastMs = millis();
-  g_lastMove = millis();
-  applyAll();
-
-  // Gespeicherten AUTO-Zustand laden
-  prefs.begin("arm", false);
-  g_auto = prefs.getBool("auto", false);
-  g_grip = prefs.getInt("grip", 90);
-
-  g_boots = prefs.getUInt("boots", 0) + 1;
-  prefs.putUInt("boots", g_boots);
-  switch (esp_reset_reason()) {
-    case ESP_RST_POWERON:  g_rstReason = "POWERON"; break;
-    case ESP_RST_EXT:      g_rstReason = "EXT"; break;
-    case ESP_RST_SW:       g_rstReason = "SW"; break;
-    case ESP_RST_PANIC:    g_rstReason = "PANIC"; break;
-    case ESP_RST_INT_WDT:  g_rstReason = "INT_WDT"; break;
-    case ESP_RST_TASK_WDT: g_rstReason = "TASK_WDT"; break;
-    case ESP_RST_WDT:      g_rstReason = "WDT"; break;
-    case ESP_RST_BROWNOUT: g_rstReason = "BROWNOUT"; break;
-    case ESP_RST_DEEPSLEEP:g_rstReason = "DEEPSLEEP"; break;
-    default:               g_rstReason = "?"; break;
-  }
-  Serial.print(F("Boot #"));
-  Serial.print(g_boots);
-  Serial.print(F(" Grund: "));
-  Serial.println(g_rstReason);
-
-  applyAll();
-  Serial.print(F("AUTO gespeichert: "));
-  Serial.println(g_auto ? F("AN") : F("AUS"));
-
+void setupWifi() {
+  Serial.println(F("=== MODUS: WLAN ==="));
   WiFi.setAutoReconnect(true);
   WiFi.persistent(true);
 
@@ -515,6 +654,17 @@ void setup() {
   server.on("/", handleRoot);
   server.on("/api", handleApi);
   server.on("/state", handleState);
+  server.on("/mode", []() {
+    if (server.arg("zb").toInt() != 0) {
+      stopMotors();
+      prefs.putUChar("mode", MODE_ZIGBEE);
+      server.send(200, "text/plain", "Wechsel in Zigbee-Modus, Neustart...");
+      delay(400);
+      ESP.restart();
+    } else {
+      server.send(400, "text/plain", "zb=1 fehlt");
+    }
+  });
   server.on("/update", HTTP_GET, []() { server.send_P(200, "text/html", UPPAGE); });
   server.on("/update", HTTP_POST, handleUploadDone, handleUploadData);
   server.on("/log", []() {
@@ -529,7 +679,90 @@ void setup() {
   Serial.println(F("Webserver Port 8088 laeuft"));
 }
 
+void setup() {
+  Serial.begin(115200);
+  delay(800);
+  Serial.println();
+  Serial.println(F("=== ROBOT ARM v4 (WLAN/Zigbee) ==="));
+
+  pinMode(M_DIR, OUTPUT);
+  ledcAttach(M_PWM, 25000, 10);
+  ledcAttach(M_DIR, 25000, 10);
+  ledcWrite(M_PWM, 0);
+  ledcWrite(M_DIR, 0);
+
+  int sp[3] = {S_J1, S_J2, S_GRIP};
+  for (int i = 0; i < 3; i++) {
+    gpio_reset_pin((gpio_num_t)sp[i]);
+    gpio_set_direction((gpio_num_t)sp[i], GPIO_MODE_OUTPUT);
+    gpio_set_level((gpio_num_t)sp[i], 0);
+  }
+  esp_timer_create_args_t sa = {};
+  sa.callback = &servoPulse;
+  sa.name = "servo3";
+  esp_timer_create(&sa, &servo_timer);
+  esp_timer_start_periodic(servo_timer, 20000);
+
+  g_lastMs = millis();
+  g_lastMove = millis();
+  applyAll();
+
+  // Gespeicherten Zustand laden
+  prefs.begin("arm", false);
+  g_auto = prefs.getBool("auto", false);
+  g_grip = prefs.getInt("grip", 90);
+  g_mode = prefs.getUChar("mode", MODE_WIFI);
+
+  g_boots = prefs.getUInt("boots", 0) + 1;
+  prefs.putUInt("boots", g_boots);
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:  g_rstReason = "POWERON"; break;
+    case ESP_RST_EXT:      g_rstReason = "EXT"; break;
+    case ESP_RST_SW:       g_rstReason = "SW"; break;
+    case ESP_RST_PANIC:    g_rstReason = "PANIC"; break;
+    case ESP_RST_INT_WDT:  g_rstReason = "INT_WDT"; break;
+    case ESP_RST_TASK_WDT: g_rstReason = "TASK_WDT"; break;
+    case ESP_RST_WDT:      g_rstReason = "WDT"; break;
+    case ESP_RST_BROWNOUT: g_rstReason = "BROWNOUT"; break;
+    case ESP_RST_DEEPSLEEP:g_rstReason = "DEEPSLEEP"; break;
+    default:               g_rstReason = "?"; break;
+  }
+  Serial.print(F("Boot #"));
+  Serial.print(g_boots);
+  Serial.print(F(" Grund: "));
+  Serial.println(g_rstReason);
+
+  applyAll();
+  Serial.print(F("AUTO gespeichert: "));
+  Serial.println(g_auto ? F("AN") : F("AUS"));
+
+#if ARM_HAS_ZIGBEE
+  if (g_mode == MODE_ZIGBEE) {
+    startZigbee();
+    return;
+  }
+#else
+  if (g_mode == MODE_ZIGBEE) {
+    Serial.println(F("Zigbee-Modus gespeichert, aber Firmware ohne Zigbee gebaut -> WLAN"));
+    prefs.putUChar("mode", MODE_WIFI);
+    g_mode = MODE_WIFI;
+  }
+#endif
+
+  setupWifi();
+}
+
 void loop() {
+#if ARM_HAS_ZIGBEE
+  if (g_mode == MODE_ZIGBEE) {
+    zigbeeTick();
+    if (g_auto) autoTick();
+    if (g_servoOn && (millis() - g_lastMove > SERVO_HOLD_MS)) g_servoOn = false;
+    delay(5);
+    return;
+  }
+#endif
+
   server.handleClient();
   ArduinoOTA.handle();
   ensureWifi();

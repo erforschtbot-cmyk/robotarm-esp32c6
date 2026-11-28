@@ -5,7 +5,10 @@ TT-Getriebemotor (DRV8833), zwei 360°-Servos als Gelenke und ein 180°-Servo
 als Greifer. Bedienung über eine Web-Oberfläche im WLAN, inklusive
 AUTO-Modus, OTA-Update und Zustandsspeicher im NVS.
 
-**Version:** v3.8 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
+**Version:** v4.0 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
+
+Zwei Betriebsmodi, umschaltbar ohne Neuflashen:
+**WLAN** (Web-UI + OTA) und **Zigbee** (Endgerät am ioBroker-Zigbee-Adapter).
 
 ```
 Base      TT-Getriebemotor 3–6 V (1:48)  → DRV8833  → GPIO 4 / GPIO 5
@@ -129,12 +132,21 @@ kommen.
 ### 3.3 Kommandozeile
 
 ```bash
+# mit Zigbee (empfohlen, volle Firmware)
+arduino-cli compile --fqbn esp32:esp32:esp32c6:ZigbeeMode=ed,PartitionScheme=custom .
+arduino-cli upload  --fqbn esp32:esp32:esp32c6:ZigbeeMode=ed,PartitionScheme=custom -p /dev/ttyUSB0 .
+
+# nur WLAN, ohne Zigbee-Stack (kleiner, passt in min_spiffs)
 arduino-cli compile --fqbn esp32:esp32:esp32c6:PartitionScheme=min_spiffs .
-arduino-cli upload  --fqbn esp32:esp32:esp32c6:PartitionScheme=min_spiffs -p /dev/ttyUSB0 .
 ```
 
 Bei nativem USB (kein CH340) zusätzlich `CDCOnBoot=cdc` setzen, sonst bleibt
 `Serial` stumm.
+
+**Wichtig:** `PartitionScheme=custom` nutzt die beiliegende `partitions.csv`
+(2 × 1856 KB App-Slots für OTA + `zb_storage`/`zb_fct` für Zigbee). Ein Wechsel
+von `min_spiffs` auf diese Tabelle geht **nur per USB** — OTA schreibt nur die
+App, nicht die Partitionstabelle. Danach sind OTA-Updates wieder normal möglich.
 
 ### 3.4 OTA
 
@@ -163,6 +175,31 @@ Erfolg **nur** über die Versionskonstante in `/state` prüfen — die
 
 Werte: Base/Gelenk 1/2 **−100…100** (Prozent, Vorzeichen = Richtung),
 Greifer **0…180** (Grad).
+
+### 4.1 Zigbee-Modus
+
+Im Zigbee-Modus läuft kein WLAN-Stack. Das Gerät meldet sich als Endgerät mit
+Hersteller `erforscht` und Modell `LOneArm` an.
+
+| EP | Typ | Datenpunkt | Bereich | Bedeutung |
+|---|---|---|---|---|
+| 1 | Analog Output | `base` | −100…100 | Fahrgeschwindigkeit Basis |
+| 2 | Analog Output | `j1` | −100…100 | Gelenk 1 |
+| 3 | Analog Output | `j2` | −100…100 | Gelenk 2 |
+| 4 | Analog Output | `grip` | 0…180 | Greiferwinkel |
+| 5 | Analog Output | `auto` | 0/1 | AUTO-Modus |
+| 6 | Analog Output | `wlan` | 0/1 | **1 = zurück in den WLAN-Modus** |
+| 11–14 | Analog Input | `base_ist`, `j1_ist`, `j2_ist`, `grip_ist` | | Istwerte |
+
+**Sicherheit:** Ohne neuen Fahrbefehl stoppen Basis und Gelenke nach **8 s**
+automatisch. Kommt innerhalb von **180 s** kein Netz zustande, bootet das Gerät
+selbstständig in den WLAN-Modus zurück.
+
+Umschalten:
+
+- WLAN → Zigbee: Button **ZIGBEE-MODUS** in der Web-UI (vorher Permit-Join im
+  ioBroker-Zigbee-Adapter öffnen).
+- Zigbee → WLAN: Datenpunkt `wlan` auf `1` setzen (Gerät startet neu).
 
 **AUTO-Modus:** alle 3–10 Minuten eine Episode von 5–15 s, ein bis drei
 Gelenke gleichzeitig plus Greifer. Die Basis pendelt um die Mitte
@@ -194,6 +231,12 @@ einen Stromausfall.
 7. **360° vs. 180° Servo erkennen:** 360er drehen bei konstantem Puls
    durch (kein Anschlag), 180er fahren einen Bogen mit Endanschlag. Test:
    eine Richtung 20 s konstant halten.
+8. **Zigbee braucht die passende Partitionstabelle** (`zb_storage`). Mit
+   `min_spiffs` startet der Zigbee-Stack nicht; das Gerät fällt nach 180 s
+   auf WLAN zurück. Einmal per USB mit `PartitionScheme=custom` flashen.
+9. **`CONFIG_ZB_ENABLED` ist bei ESP32-C6 auch ohne Zigbee-Modus definiert.**
+   Für Guards im Code `ZIGBEE_MODE_ED`/`ZIGBEE_MODE_ZCZR` prüfen, sonst
+   entstehen Linker-Fehler auf die ZBOSS-Symbole.
 
 ---
 
@@ -201,7 +244,8 @@ einen Stromausfall.
 
 | Datei | Inhalt |
 |---|---|
-| `robotarm.ino` | komplette Firmware (Web-UI, API, AUTO, OTA) |
+| `robotarm.ino` | komplette Firmware (Web-UI, API, AUTO, OTA, Zigbee) |
+| `partitions.csv` | 4-MB-Tabelle: 2 App-Slots (OTA) + `zb_storage` für Zigbee |
 | `secrets.h.example` | Vorlage für WLAN-/OTA-Zugang |
 | `.gitignore` | schließt `secrets.h` und Build-Artefakte aus |
 
