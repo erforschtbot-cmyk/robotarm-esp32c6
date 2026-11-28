@@ -5,7 +5,7 @@ TT-Getriebemotor (DRV8833), zwei 360°-Servos als Gelenke und ein 180°-Servo
 als Greifer. Bedienung über eine Web-Oberfläche im WLAN, inklusive
 AUTO-Modus, OTA-Update und Zustandsspeicher im NVS.
 
-**Version:** v4.0 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
+**Version:** v4.0.1 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
 
 Zwei Betriebsmodi, umschaltbar ohne Neuflashen:
 **WLAN** (Web-UI + OTA) und **Zigbee** (Endgerät am ioBroker-Zigbee-Adapter).
@@ -193,6 +193,10 @@ selbsthemmend, unkritisch).
 **Persistenz:** AUTO-Zustand und Greiferwinkel liegen im NVS und überleben
 einen Stromausfall.
 
+**Verbindungs-Watchdog:** Reißt die WLAN-Verbindung während einer Fahrt ab,
+stoppen Basis und Gelenke nach **30 s** ohne Verbindung (nicht im Notfall-AP
+und nicht im AUTO-Modus). AUTO läuft lokal weiter und braucht kein Netz.
+
 ---
 
 ## 5. Zigbee-Integration (ioBroker)
@@ -292,6 +296,32 @@ immer selbst auf `0` zurückstellen. Für den Greifer reicht ein einzelner
   sich; 1–2 s Abstand halten.
 - **Gerät springt nach 3 min ins WLAN:** kein Join zustande gekommen — das ist
   der Notfallpfad, kein Defekt.
+
+### 5.8 Wenn die Verbindung abreißt
+
+**WLAN-Modus:**
+
+- Reconnect alle 15 s, unbegrenzt. Nach 90 s ohne Verbindung kommt zusätzlich
+  der Notfall-AP `RobotArm` (Passwort `12345678`) dazu, während die STA-
+  Verbindung weiter sucht. Kommt das WLAN zurück, schaltet der AP ab.
+- Läuft gerade eine Fahrt, stoppen Basis und Gelenke nach **30 s** ohne
+  Verbindung (seit v4.0.1). Im Notfall-AP und im AUTO-Modus greift das nicht.
+- AUTO läuft lokal weiter; ein Netzausfall ändert daran nichts.
+
+**Zigbee-Modus:**
+
+- Das Gerät kennt seine Netzparameter und joint nach einem Mesh-Ausfall
+  selbstständig wieder. Solange es getrennt ist, bleiben `available` /
+  `link_quality` stehen und Befehle kommen nicht an.
+- Der **8-s-Befehls-Timeout** stoppt die Motoren nach dem letzten Befehl —
+  ein Verbindungsabriss kann also kein Dauerfahren auslösen.
+- Nur wenn **seit dem Boot nie** ein Join zustande kam, bootet das Gerät nach
+  180 s in den WLAN-Modus (Notfallpfad). Ein späterer, kurzer Ausfall führt
+  **nicht** zum Moduswechsel (seit v4.0.1; vorher konnte ein Mesh-Hänger nach
+  drei Minuten Laufzeit fälschlich ins WLAN umschalten).
+
+In keinem Fall wird der Arm „von selbst" neu gestartet oder verliert seine
+Position: AUTO-Zustand und Greiferwinkel stehen im NVS.
 
 ---
 

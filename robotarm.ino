@@ -38,7 +38,7 @@
 #endif
 
 // ---------------- Pins ----------------
-const char *FW_VERSION = "v4.0";
+const char *FW_VERSION = "v4.0.1";
 const int M_PWM = 4, M_DIR = 5;
 const int S_J1  = 6;
 const int S_J2  = 10;
@@ -257,6 +257,7 @@ ZigbeeAnalog zbBaseIst(11), zbJ1Ist(12), zbJ2Ist(13), zbGripIst(14);
 uint32_t g_zbCmdAt = 0;         // letzter Befehl (Watchdog)
 uint32_t g_zbDeadline = 0;      // Fallback nach dieser Zeit
 bool     g_zbBeginTried = false;
+bool     g_zbEverJoined = false; // schon einmal erfolgreich gejoint?
 uint32_t g_zbLastReport = 0;
 int      g_zbRep[4] = {9999, 9999, 9999, 9999};
 
@@ -377,6 +378,8 @@ void startZigbee() {
 void zigbeeTick() {
   uint32_t now = millis();
 
+  if (Zigbee.connected()) g_zbEverJoined = true;
+
   // Istwerte 1x pro Sekunde melden, wenn geaendert
   if (now - g_zbLastReport > 1000) {
     g_zbLastReport = now;
@@ -394,8 +397,9 @@ void zigbeeTick() {
     Serial.println(F("Zigbee: Befehls-Timeout, Motoren stop"));
   }
 
-  // Fallback: kein Netz -> zurueck in den WLAN-Modus
-  if (!Zigbee.connected() && now > g_zbDeadline) {
+  // Fallback nur, wenn seit dem Boot NIE ein Join zustande kam.
+  // Ein spaeterer kurzer Mesh-Ausfall darf nicht in den WLAN-Modus zwingen.
+  if (!g_zbEverJoined && !Zigbee.connected() && now > g_zbDeadline) {
     Serial.println(F("Zigbee: keine Verbindung, Fallback WLAN"));
     stopMotors();
     switchToMode(MODE_WIFI);
@@ -563,6 +567,29 @@ bool g_netInit = false;
 bool g_apOn = false;
 uint32_t g_lastOk = 0;
 uint32_t g_lastTry = 0;
+uint32_t g_wifiLostAt = 0;
+
+// Wenn die WLAN-Verbindung waehrend einer Fahrt abreisst, laufen die Motoren
+// nicht endlos weiter: nach 30 s ohne Verbindung stoppen (nicht im AP-Modus,
+// nicht im AUTO-Modus).
+void wifiLinkWatchdog() {
+  uint32_t now = millis();
+  if (WiFi.status() == WL_CONNECTED || g_apOn || g_lastOk == 0) {
+    g_wifiLostAt = 0;
+    return;
+  }
+  if (g_wifiLostAt == 0) {
+    g_wifiLostAt = now;
+    return;
+  }
+  if (!g_auto && (g_base || g_j1 || g_j2) && (now - g_wifiLostAt > 30000)) {
+    g_base = g_j1 = g_j2 = 0;
+    applyAll();
+    g_wifiLostAt = now;
+    addLog("WLAN weg >30s: Motoren stop");
+    Serial.println(F("WLAN weg >30s: Motoren stop"));
+  }
+}
 
 void initNetServices() {
   if (g_netInit) return;
@@ -766,6 +793,7 @@ void loop() {
   server.handleClient();
   ArduinoOTA.handle();
   ensureWifi();
+  wifiLinkWatchdog();
 
   if (g_auto) autoTick();
 
