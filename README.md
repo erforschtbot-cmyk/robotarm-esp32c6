@@ -5,7 +5,7 @@ TT-Getriebemotor (DRV8833), zwei 360°-Servos als Gelenke und ein 180°-Servo
 als Greifer. Bedienung über eine Web-Oberfläche im WLAN, inklusive
 AUTO-Modus, OTA-Update und Zustandsspeicher im NVS.
 
-**Version:** v4.0.1 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
+**Version:** v4.0.3 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
 
 Zwei Betriebsmodi, umschaltbar ohne Neuflashen:
 **WLAN** (Web-UI + OTA) und **Zigbee** (Endgerät am ioBroker-Zigbee-Adapter).
@@ -182,9 +182,9 @@ Erfolg **nur** über die Versionskonstante in `/state` prüfen — die
 Werte: Base/Gelenk 1/2 **−100…100** (Prozent, Vorzeichen = Richtung),
 Greifer **0…180** (Grad).
 
-**AUTO-Modus:** alle 3–10 Minuten eine Episode von 5–15 s, ein bis drei
-Gelenke gleichzeitig plus Greifer. Die Basis pendelt um die Mitte
-(max. ±120°) und fährt am Ende zurück.
+**AUTO-Modus:** alle 3–10 Minuten eine Episode von 5–15 s. Bewegt werden nur
+Gelenk 1, Gelenk 2 und der Greifer. **Die Basis bleibt immer stehen** — der
+Arm dreht sich im Automatikbetrieb nicht (seit v4.0.2).
 
 **Energie:** Servo-Pulse werden nach 2,5 s ohne Bewegung abgeschaltet → kein
 Brummen, kein Haltestrom. Der 180°-Greifer ist dann kraftlos (hier
@@ -263,8 +263,9 @@ Vollständige IDs: `zigbee.0.<ieee>.base` usw., z. B.
 `zigbee.0.e8f60afffefd3000.grip`.
 
 **Sicherheit:** Ohne neuen Fahrbefehl stoppen Basis und Gelenke nach **8 s**
-automatisch. Kommt innerhalb von **180 s** kein Netz zustande, bootet das Gerät
-in den WLAN-Modus zurück. Beides ist Absicht.
+automatisch. Kommt kein Netz zustande, wartet das Gerät **180 s** (erster
+Pairing-Versuch) bzw. **10 Minuten** (es hat schon mal gejoint) und startet
+dann einmal neu; erst danach bootet es in den WLAN-Modus zurück.
 
 ### 5.5 Beispiel: Bewegung per Radar auslösen
 
@@ -294,8 +295,8 @@ immer selbst auf `0` zurückstellen. Für den Greifer reicht ein einzelner
   `zigbeeModel`/`fingerprint` passen nicht.
 - **Befehle kommen verzögert:** mehrere Schreibvorgänge in kurzer Folge stauen
   sich; 1–2 s Abstand halten.
-- **Gerät springt nach 3 min ins WLAN:** kein Join zustande gekommen — das ist
-  der Notfallpfad, kein Defekt.
+- **Gerät springt ins WLAN:** kein Join zustande gekommen — das ist der
+  Notfallpfad, kein Defekt (180 s beim ersten Pairing, sonst 10 min + Neustart).
 
 ### 5.8 Wenn die Verbindung abreißt
 
@@ -315,10 +316,12 @@ immer selbst auf `0` zurückstellen. Für den Greifer reicht ein einzelner
   `link_quality` stehen und Befehle kommen nicht an.
 - Der **8-s-Befehls-Timeout** stoppt die Motoren nach dem letzten Befehl —
   ein Verbindungsabriss kann also kein Dauerfahren auslösen.
-- Nur wenn **seit dem Boot nie** ein Join zustande kam, bootet das Gerät nach
-  180 s in den WLAN-Modus (Notfallpfad). Ein späterer, kurzer Ausfall führt
-  **nicht** zum Moduswechsel (seit v4.0.1; vorher konnte ein Mesh-Hänger nach
-  drei Minuten Laufzeit fälschlich ins WLAN umschalten).
+- Nur wenn **seit dem Boot nie** ein Join zustande kam, greift der Notfallpfad.
+  Er hat zwei Stufen: **180 s** beim allerersten Pairing, **10 Minuten** wenn
+  das Gerät schon einmal gejoint war — danach ein Neustart für einen zweiten
+  Versuch, erst dann der Wechsel ins WLAN. So strandet der Arm nach einem
+  Stromblinzeln nicht im WLAN, nur weil der Koordinator kurz weg war.
+- Ein späterer, kurzer Ausfall führt **nicht** zum Moduswechsel (seit v4.0.1).
 
 In keinem Fall wird der Arm „von selbst" neu gestartet oder verliert seine
 Position: AUTO-Zustand und Greiferwinkel stehen im NVS.

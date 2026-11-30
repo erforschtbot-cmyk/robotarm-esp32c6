@@ -38,7 +38,7 @@
 #endif
 
 // ---------------- Pins ----------------
-const char *FW_VERSION = "v4.0.1";
+const char *FW_VERSION = "v4.0.3";
 const int M_PWM = 4, M_DIR = 5;
 const int S_J1  = 6;
 const int S_J2  = 10;
@@ -152,13 +152,12 @@ void startEpisode(uint32_t now) {
   returning = false;
   g_epEndAt = now + random(5000, 15000);
 
-  // zufaellig 1..3 Armgelenke gleichzeitig
-  int r = random(1, 4);
-  epBase = (r == 1) || (r == 3);
-  epJ1 = (r == 2) || (r == 3);
-  epJ2 = (r >= 2) && (random(0, 2) == 0);
-
-  if (!epBase && !epJ1 && !epJ2) epJ1 = true;
+  // AUTO bewegt nur noch die Gelenke + Greifer. Die Basis (Drehteller)
+  // bleibt immer stehen, damit sich der Arm nicht dreht.
+  epBase = false;
+  epJ1 = random(0, 2);
+  epJ2 = !epJ1 || random(0, 2);
+  if (!epJ1 && !epJ2) epJ1 = true;
 
   tBase = now; tJ1 = now; tJ2 = now; tGrip = now;
   dirBase = random(0, 2) ? 1 : -1;
@@ -203,22 +202,13 @@ void autoTick() {
   }
 
   if (!g_inEp) {
+    g_base = 0;
+    applyAll();
     if (now >= g_nextEpAt) startEpisode(now);
     return;
   }
-  // --- Base: pendelt um die Mitte ---
-  if (epBase) {
-    if (now >= tBase) {
-      if (basePos > BASE_LIMIT_DEG) dirBase = -1;
-      else if (basePos < -BASE_LIMIT_DEG) dirBase = 1;
-      else dirBase = (random(0, 2) ? 1 : -1);
-      tBase = now + random(500, 4000);
-    }
-    basePos += dirBase * BASE_DEG_PER_SEC * (dt / 1000.0f);
-    g_base = SPEED_BASE * dirBase;
-  } else {
-    g_base = 0;
-  }
+  // --- Basis: bleibt im AUTO-Modus immer stehen ---
+  g_base = 0;
 
   // --- Gelenk 1 / 2: 0.5..3 s pro Richtung ---
   if (epJ1) {
@@ -258,11 +248,14 @@ uint32_t g_zbCmdAt = 0;         // letzter Befehl (Watchdog)
 uint32_t g_zbDeadline = 0;      // Fallback nach dieser Zeit
 bool     g_zbBeginTried = false;
 bool     g_zbEverJoined = false; // schon einmal erfolgreich gejoint?
+bool     g_zbJoinedBefore = false; // hat in einem frueheren Boot schon gejoint?
+uint8_t  g_zbRetry = 0;            // wie oft nach einem Fehlversuch neu gestartet
 uint32_t g_zbLastReport = 0;
 int      g_zbRep[4] = {9999, 9999, 9999, 9999};
 
 const uint32_t ZB_CMD_TIMEOUT_MS = 8000;    // ohne neuen Befehl -> Motoren stop
-const uint32_t ZB_FALLBACK_MS    = 180000;  // 3 min ohne Join -> zurueck zu WLAN
+const uint32_t ZB_FALLBACK_MS        = 180000;   // erster Pairing-Versuch: 3 min
+const uint32_t ZB_FALLBACK_JOINED_MS = 600000;   // schon mal gejoint: 10 min warten
 
 void switchToMode(uint8_t m) {
   prefs.putUChar("mode", m);
@@ -364,12 +357,14 @@ void startZigbee() {
   Zigbee.addEndpoint(&zbGripIst);
 
   Zigbee.setTimeout(30000);
-  g_zbDeadline = millis() + ZB_FALLBACK_MS;
+  g_zbJoinedBefore = prefs.getBool("zbjoined", false);
+  g_zbRetry = prefs.getUChar("zbretry", 0);
+  g_zbDeadline = millis() + (g_zbJoinedBefore ? ZB_FALLBACK_JOINED_MS : ZB_FALLBACK_MS);
   g_zbCmdAt = millis();
   g_zbBeginTried = true;
 
   if (Zigbee.begin()) {
-    Serial.println(F("Zigbee: verbunden"));
+    Serial.println(F("Zigbee gestartet"));
   } else {
     Serial.println(F("Zigbee: kein Join (Netz offen?) - Fallback laeuft"));
   }
@@ -378,7 +373,15 @@ void startZigbee() {
 void zigbeeTick() {
   uint32_t now = millis();
 
-  if (Zigbee.connected()) g_zbEverJoined = true;
+  if (Zigbee.connected() && !g_zbEverJoined) {
+    g_zbEverJoined = true;
+    prefs.putUChar("zbretry", 0);
+    if (!g_zbJoinedBefore) {
+      prefs.putBool("zbjoined", true);
+      g_zbJoinedBefore = true;
+    }
+    Serial.println(F("Zigbee: verbunden"));
+  }
 
   // Istwerte 1x pro Sekunde melden, wenn geaendert
   if (now - g_zbLastReport > 1000) {
@@ -400,6 +403,14 @@ void zigbeeTick() {
   // Fallback nur, wenn seit dem Boot NIE ein Join zustande kam.
   // Ein spaeterer kurzer Mesh-Ausfall darf nicht in den WLAN-Modus zwingen.
   if (!g_zbEverJoined && !Zigbee.connected() && now > g_zbDeadline) {
+    if (g_zbJoinedBefore && g_zbRetry < 1) {
+      // Netz war schon mal da: erst neu starten und ein zweites Mal warten
+      prefs.putUChar("zbretry", g_zbRetry + 1);
+      Serial.println(F("Zigbee: kein Join, Neustart fuer neuen Versuch"));
+      stopMotors();
+      delay(200);
+      ESP.restart();
+    }
     Serial.println(F("Zigbee: keine Verbindung, Fallback WLAN"));
     stopMotors();
     switchToMode(MODE_WIFI);
