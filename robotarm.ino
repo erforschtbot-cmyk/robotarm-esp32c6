@@ -38,7 +38,7 @@
 #endif
 
 // ---------------- Pins ----------------
-const char *FW_VERSION = "v4.1.1";
+const char *FW_VERSION = "v4.1.2";
 const int M_PWM = 4, M_DIR = 5;
 const int S_J1  = 6;
 const int S_J2  = 10;
@@ -133,7 +133,9 @@ void applyAll() {
   else        { ledcWrite(M_PWM, 0);    ledcWrite(M_DIR, duty); }
 
   g_us1 = 1500 + (constrain(g_j1, -100, 100) * 500) / 100;
-  g_us2 = 1500 + (constrain(g_j2, -100, 100) * 500) / 100;
+  // Gelenk 2 laeuft gegenlaeufig: gleicher Betrag (gleiche Geschwindigkeit),
+  // nur die Richtung ist umgedreht.
+  g_us2 = 1500 - (constrain(g_j2, -100, 100) * 500) / 100;
   g_us3 = 500 + (uint32_t)((constrain(g_grip, 0, 180) / 180.0f) * 2000.0f);
 }
 
