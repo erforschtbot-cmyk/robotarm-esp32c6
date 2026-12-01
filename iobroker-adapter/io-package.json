@@ -1,11 +1,11 @@
 {
   "common": {
     "name": "robotarm",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "news": {
-      "0.1.0": {
-        "en": "First version: web UI bound to configurable datapoints",
-        "de": "Erste Version: Web-Oberflaeche auf frei waehlbaren Datenpunkten"
+      "0.1.1": {
+        "en": "Only changed axes are sent; UI shows its version and reloads after an update",
+        "de": "Nur geaenderte Achsen werden gesendet; UI zeigt ihre Version und laedt nach einem Update neu"
       }
     },
     "title": "Roboterarm",
@@ -17,7 +17,9 @@
       "en": "Web UI for the L One Desktop Robotic Arm. Sliders write to configurable ioBroker states (e.g. the Zigbee datapoints base/j1/j2/grip/auto/wlan).",
       "de": "Web-Oberflaeche fuer den L One Desktop Robotic Arm. Die Regler schreiben auf frei waehlbare ioBroker-Datenpunkte (z. B. die Zigbee-Datenpunkte base/j1/j2/grip/auto/wlan)."
     },
-    "authors": ["Elzershark"],
+    "authors": [
+      "Elzershark"
+    ],
     "license": "MIT",
     "platform": "Javascript/Node.js",
     "mode": "daemon",

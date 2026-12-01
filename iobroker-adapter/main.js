@@ -13,6 +13,7 @@ const utils = require('@iobroker/adapter-core');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const VERSION = require('./package.json').version;
 
 const KEYS = ['base', 'j1', 'j2', 'grip', 'auto', 'wlan'];
 const IST_KEYS = { baseIst: 'base_ist', j1Ist: 'j1_ist', j2Ist: 'j2_ist', gripIst: 'grip_ist' };
@@ -39,7 +40,8 @@ class RobotArm extends utils.Adapter {
 
     async onReady() {
         try {
-            this.page = fs.readFileSync(path.join(__dirname, 'lib', 'ui.html'), 'utf8');
+            this.page = fs.readFileSync(path.join(__dirname, 'lib', 'ui.html'), 'utf8')
+                .split('<!--VERSION-->').join(VERSION);
         } catch (e) {
             this.log.error(`lib/ui.html fehlt: ${e.message}`);
             return;
@@ -129,6 +131,7 @@ class RobotArm extends utils.Adapter {
             const gripIst = this.dp.grip_ist ? Number(this.cache.grip_ist) : NaN;
             const out = {
                 ver: 'ioBroker',
+                uiver: VERSION,
                 mode: 'zigbee',
                 base: Number(this.cache.base) || 0,
                 j1: Number(this.cache.j1) || 0,

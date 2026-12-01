@@ -37,7 +37,7 @@ button.wlan{grid-column:1/-1;border-color:#a78bfa55;background:#14101f;color:#a7
   .links{display:none}
 }
 </style></head><body>
-<header><h1>ROBOT ARM<small>IOBROKER</small></h1><div class="dot" id="d"></div></header>
+<header><h1>ROBOT ARM<small>IOBROKER · UI <!--VERSION--></small></h1><div class="dot" id="d"></div></header>
 <div class="wrap">
   <div class="rig" id="rig">
     <div class="armwrap">
@@ -98,6 +98,7 @@ button.wlan{grid-column:1/-1;border-color:#a78bfa55;background:#14101f;color:#a7
   </div>
 </div>
 <script>
+const UIVER='<!--VERSION-->';
 const el=id=>document.getElementById(id);
 const COLORS={base:'#4fd1ff',j1:'#7ee787',j2:'#ffb86b',grip:'#ff79c6'};
 const ANCHOR={base:'a-base',j1:'a-j1',j2:'a-j2',grip:'a-grip'};
@@ -196,6 +197,8 @@ el('wlan').onclick=()=>{
 // Werte zyklisch von den Datenpunkten holen; gehaltene Regler nicht ueberschreiben
 setInterval(()=>{
   fetch('/state').then(r=>r.json()).then(d=>{
+    // Adapter wurde aktualisiert -> alte Seite neu laden
+    if(d.uiver && d.uiver!==UIVER){ location.reload(); return; }
     for(const k of ['base','j1','j2','grip']){
       const e=el(k);
       if(held===e) continue;
