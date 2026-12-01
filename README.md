@@ -5,7 +5,7 @@ TT-Getriebemotor (DRV8833), zwei 360°-Servos als Gelenke und ein 180°-Servo
 als Greifer. Bedienung über eine Web-Oberfläche im WLAN, inklusive
 AUTO-Modus, OTA-Update und Zustandsspeicher im NVS.
 
-**Version:** v4.1.0 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
+**Version:** v4.1.1 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
 
 Zwei Betriebsmodi, umschaltbar ohne Neuflashen:
 **WLAN** (Web-UI + OTA) und **Zigbee** (Endgerät am ioBroker-Zigbee-Adapter).
@@ -189,6 +189,11 @@ Basis. Eine gestrichelte Linie führt von jedem Regler zu seinem Gelenk, die
 Farbe markiert den Punkt am Arm. So ist ohne Beschriftung klar, welcher
 Regler welche Achse bewegt. Auf schmalen Displays entfallen die Linien, dann
 bleiben Farbe und Reihenfolge als Zuordnung.
+
+**Loslassen = Stop:** Basis, Gelenk 1 und Gelenk 2 fahren nur, solange der
+Regler gehalten wird; beim Loslassen (Maus, Finger, Stift) geht der Wert
+sofort auf 0 und der Antrieb stoppt. Der Greifer bleibt auf dem eingestellten
+Winkel stehen.
 
 **AUTO-Modus:** alle 3–10 Minuten eine Episode von 5–15 s. Bewegt werden nur
 Gelenk 1, Gelenk 2 und der Greifer. **Die Basis bleibt immer stehen** — der

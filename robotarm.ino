@@ -38,7 +38,7 @@
 #endif
 
 // ---------------- Pins ----------------
-const char *FW_VERSION = "v4.1.0";
+const char *FW_VERSION = "v4.1.1";
 const int M_PWM = 4, M_DIR = 5;
 const int S_J1  = 6;
 const int S_J2  = 10;
@@ -520,6 +520,7 @@ button.zb{grid-column:1/-1;border-color:#a78bfa55;background:#14101f;color:#a78b
     <button class="zb" id="zb">ZIGBEE-MODUS</button>
   </div>
   <div class="hint">Linie zeigt, welcher Regler welches Gelenk bewegt. 0 = Stop, negativ = links, positiv = rechts.<br>
+  <b>Basis und Gelenke fahren nur, solange du den Regler haeltst</b> — loslassen stoppt sofort. Der Greifer bleibt stehen.<br>
   Wechsel ins Zigbee-Netz: WLAN-UI geht aus, zurueck ueber Datenpunkt <b>wlan</b> = 1.</div>
 </div>
 <script>
@@ -570,6 +571,25 @@ const upd=()=>{
 ['base','j1','j2','grip'].forEach(id=>{
   el(id).addEventListener('input',()=>{if(auto){toggleAuto(false);} upd();clearTimeout(t);t=setTimeout(send,60);});
 });
+
+// Basis und Gelenke fahren nur, solange der Regler gehalten wird.
+// Beim Loslassen sofort auf 0 (der Greifer bleibt stehen).
+let held=null;
+['base','j1','j2'].forEach(id=>{
+  el(id).addEventListener('pointerdown',()=>{held=el(id);});
+  el(id).addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight')held=el(id);});
+});
+const releaseAxis=()=>{
+  if(!held)return;
+  const e=held; held=null;
+  if(+e.value!==0){e.value=0;}
+  upd(); clearTimeout(t); send();
+};
+window.addEventListener('pointerup',releaseAxis);
+window.addEventListener('pointercancel',releaseAxis);
+window.addEventListener('touchend',releaseAxis);
+window.addEventListener('keyup',releaseAxis);
+window.addEventListener('blur',releaseAxis);
 const toggleAuto=v=>{
   auto=v; el('auto').textContent='AUTO: '+(auto?'AN':'AUS');
   el('auto').className=auto?'on':''; send();
