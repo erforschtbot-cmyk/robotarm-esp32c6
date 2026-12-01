@@ -346,7 +346,121 @@ Position: AUTO-Zustand und Greiferwinkel stehen im NVS.
 
 ---
 
-## 6. Bekannte Fallstricke
+## 6. Steuerung aus ioBroker / Home Assistant (WLAN-Modus)
+
+Im WLAN-Modus ist alles über einfache HTTP-GET-Aufrufe erreichbar — kein
+MQTT, kein Plugin nötig. Das ist der Weg für ioBroker, Home Assistant,
+Node-RED oder ein Shell-Skript.
+
+Basis-URL: `http://robotarm.local:8088` (oder die aktuelle IP; bei
+DHCP-Wechseln hilft eine Reservierung im Router).
+
+### 6.1 Die drei Aufrufe, die man wirklich braucht
+
+```bash
+BASE=http://robotarm.local:8088
+
+curl "$BASE/state"                        # Status lesen
+curl "$BASE/api?auto=1"                   # AUTO-Modus an
+curl "$BASE/api?auto=0&base=0&j1=0&j2=0"  # AUTO aus + alles stoppen
+curl "$BASE/api?auto=0&grip=120"          # Greifer auf 120°
+curl "$BASE/mode?zb=1"                    # in den Zigbee-Modus wechseln
+```
+
+Wichtig für Automatisierungen:
+
+- **Es gibt im WLAN-Modus keinen Befehls-Timeout.** Anders als im
+  Zigbee-Modus (8 s) fährt die Basis weiter, bis ein neuer Wert kommt. Ein
+  Skript muss also selbst auf `0` zurückstellen.
+- `base`, `j1`, `j2` sind **Geschwindigkeiten** (−100…100), keine Positionen.
+  Für „3 Sekunden nach links" also zweimal senden:
+  ```bash
+  curl "$BASE/api?auto=0&base=-40"
+  sleep 3
+  curl "$BASE/api?auto=0&base=0"
+  ```
+- Solange AUTO läuft, werden `base`/`j1`/`j2`/`grip` ignoriert. Für manuelle
+  Befehle `auto=0` mitsenden (macht die Web-UI genauso).
+- `auto` und der Greiferwinkel liegen im NVS und überleben einen Neustart.
+
+### 6.2 ioBroker (javascript-Adapter)
+
+```js
+const BASE = 'http://robotarm.local:8088';
+const arm  = q => httpGet(BASE + '/api?' + q, err => err && log(err, 'warn'));
+
+// Schalter in ioBroker -> AUTO
+on({ id: '0_userdata.0.RobotArm.auto', ack: false }, obj => {
+    arm(obj.state.val ? 'auto=1' : 'auto=0&base=0&j1=0&j2=0');
+});
+
+// Greifer-Sollwert
+on({ id: '0_userdata.0.RobotArm.grip', ack: false }, obj => {
+    arm('auto=0&grip=' + obj.state.val);
+});
+
+// Status alle 5 s zurueck in Datenpunkte
+setInterval(() => httpGet(BASE + '/state', (err, res) => {
+    if (err) return;
+    const d = JSON.parse(res);
+    setState('0_userdata.0.RobotArm.version', d.ver, true);
+    setState('0_userdata.0.RobotArm.base',    d.base, true);
+    setState('0_userdata.0.RobotArm.j1',      d.j1, true);
+    setState('0_userdata.0.RobotArm.j2',      d.j2, true);
+    setState('0_userdata.0.RobotArm.grip',    d.grip, true);
+}, 5000));
+```
+
+Die Datenpunkte unter `0_userdata.0.RobotArm.*` vorher anlegen; `httpGet`
+kommt vom javascript-Adapter und braucht kein zusätzliches Paket.
+
+### 6.3 Home Assistant
+
+```yaml
+# configuration.yaml
+rest_command:
+  robotarm_auto:
+    url: "http://robotarm.local:8088/api?auto=1"
+  robotarm_stop:
+    url: "http://robotarm.local:8088/api?auto=0&base=0&j1=0&j2=0"
+  robotarm_grip:
+    url: "http://robotarm.local:8088/api?auto=0&grip={{ winkel }}"
+  robotarm_zigbee:
+    url: "http://robotarm.local:8088/mode?zb=1"
+
+rest:
+  - resource: "http://robotarm.local:8088/state"
+    scan_interval: 10
+    sensor:
+      - name: "Robot Arm"
+        value_template: "{{ value_json.ver }}"
+        json_attributes:
+          - base
+          - j1
+          - j2
+          - grip
+          - auto
+```
+
+Aufruf aus einer Automation: `action: rest_command.robotarm_grip` mit
+`data: { winkel: 120 }`.
+
+### 6.4 Moduswechsel
+
+- **WLAN → Zigbee:** `GET /mode?zb=1` (oder der Button in der UI). Das Gerät
+  speichert den Modus und rebootet; danach ist HTTP weg und nur noch Zigbee
+  erreichbar.
+- **Zigbee → WLAN:** Datenpunkt `wlan = 1` (im ioBroker-Konverter), Gerät
+  rebootet ins WLAN.
+- **Kein Parallelbetrieb:** Es läuft immer nur ein Funk-Stack. Wer
+  automatisieren will, sollte sich für einen Modus entscheiden — HTTP für
+  ioBroker/HA, Zigbee für die direkte Einbindung ohne WLAN.
+- Ein Wechsel zurück in den Zigbee-Modus braucht **keinen** neuen Permit-Join
+  (Netzparameter sind gespeichert).
+
+---
+
+## 7. Bekannte Fallstricke
 
 1. **LEDC kann nur 14 Bit.** `ledcAttach(pin, 50, 16)` schlägt auf
    ESP32/S3/C6 fehl → kein PWM, Servo bewegt sich nie. Immer 14 Bit.
@@ -372,7 +486,7 @@ Position: AUTO-Zustand und Greiferwinkel stehen im NVS.
 
 ---
 
-## 7. Dateien
+## 8. Dateien
 
 | Datei | Inhalt |
 |---|---|
