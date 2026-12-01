@@ -130,17 +130,36 @@ const drawLinks=()=>{
 window.addEventListener('resize',()=>setTimeout(drawLinks,60));
 window.addEventListener('orientationchange',()=>setTimeout(drawLinks,120));
 
-const send=()=>{
-  const q=`base=${el('base').value}&j1=${el('j1').value}&j2=${el('j2').value}&grip=${el('grip').value}&auto=${auto?1:0}`;
+// Nur geaenderte Achsen senden und hoechstens alle 120 ms.
+// Sonst schreibt jede Reglerbewegung alle fuenf Datenpunkte -> der
+// Zigbee-Adapter kommt mit dem Senden nicht hinterher und es ruckelt.
+const last={base:0,j1:0,j2:0,grip:0,auto:0};
+let sendTimer=null, lastSend=0, lastAutoToggle=0;
+const buildQuery=()=>{
+  const cur={base:+el('base').value,j1:+el('j1').value,j2:+el('j2').value,grip:+el('grip').value,auto:auto?1:0};
+  let q='';
+  for(const k in cur){ if(cur[k]!==last[k]) q+=(q?'&':'')+k+'='+cur[k]; }
+  return {q,cur};
+};
+const flush=()=>{
+  const {q,cur}=buildQuery();
+  if(!q) return;
+  Object.assign(last,cur);
+  lastSend=Date.now();
   fetch('/api?'+q).then(r=>{el('d').style.background=r.ok?'#2ecc71':'#ff4d6d';})
     .catch(()=>{el('d').style.background='#ff4d6d';});
+};
+const send=()=>{
+  const wait=Math.max(0,120-(Date.now()-lastSend));
+  clearTimeout(sendTimer);
+  if(wait===0) flush(); else sendTimer=setTimeout(flush,wait);
 };
 const upd=()=>{
   el('v0').textContent=el('base').value; el('v1').textContent=el('j1').value;
   el('v2').textContent=el('j2').value; el('v3').textContent=el('grip').value;
 };
 ['base','j1','j2','grip'].forEach(id=>{
-  el(id).addEventListener('input',()=>{if(auto){toggleAuto(false);} upd();clearTimeout(t);t=setTimeout(send,60);});
+  el(id).addEventListener('input',()=>{if(auto){toggleAuto(false);} upd();clearTimeout(t);t=setTimeout(send,40);});
 });
 el('grip').addEventListener('pointerdown',()=>{gripHeld=true;});
 window.addEventListener('pointerup',()=>{gripHeld=false;});
@@ -162,7 +181,8 @@ window.addEventListener('keyup',releaseAxis);
 window.addEventListener('blur',releaseAxis);
 
 const toggleAuto=v=>{
-  auto=v; el('auto').textContent='AUTO: '+(auto?'AN':'AUS');
+  auto=v; lastAutoToggle=Date.now();
+  el('auto').textContent='AUTO: '+(auto?'AN':'AUS');
   el('auto').className=auto?'on':''; send();
 };
 el('auto').onclick=()=>toggleAuto(!auto);
@@ -181,13 +201,19 @@ setInterval(()=>{
       if(held===e) continue;
       if(k==='grip' && gripHeld) continue;
       if(document.activeElement===e) continue;
-      if(d[k]!==undefined && +d[k]!==+e.value) e.value=d[k];
+      if(d[k]!==undefined){
+        if(+d[k]!==+e.value) e.value=d[k];
+        last[k]=+d[k];
+      }
     }
     const a=d.auto==1;
-    if(a!==auto){auto=a;el('auto').textContent='AUTO: '+(a?'AN':'AUS');el('auto').className=a?'on':'';}
+    if(a!==auto && Date.now()-lastAutoToggle>2000){
+      auto=a; last.auto=a?1:0;
+      el('auto').textContent='AUTO: '+(a?'AN':'AUS'); el('auto').className=a?'on':'';
+    }
     upd();
   }).catch(()=>{el('d').style.background='#ff4d6d';});
-},1200);
+},1000);
 
 fetch('/state').then(r=>r.json()).then(d=>{
   ['base','j1','j2','grip'].forEach(k=>{if(d[k]!==undefined)el(k).value=d[k];});
