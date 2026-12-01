@@ -1,0 +1,50 @@
+{
+  "common": {
+    "name": "robotarm",
+    "version": "0.1.0",
+    "news": {
+      "0.1.0": {
+        "en": "First version: web UI bound to configurable datapoints",
+        "de": "Erste Version: Web-Oberflaeche auf frei waehlbaren Datenpunkten"
+      }
+    },
+    "title": "Roboterarm",
+    "titleLang": {
+      "en": "Robot arm",
+      "de": "Roboterarm"
+    },
+    "desc": {
+      "en": "Web UI for the L One Desktop Robotic Arm. Sliders write to configurable ioBroker states (e.g. the Zigbee datapoints base/j1/j2/grip/auto/wlan).",
+      "de": "Web-Oberflaeche fuer den L One Desktop Robotic Arm. Die Regler schreiben auf frei waehlbare ioBroker-Datenpunkte (z. B. die Zigbee-Datenpunkte base/j1/j2/grip/auto/wlan)."
+    },
+    "authors": ["Elzershark"],
+    "license": "MIT",
+    "platform": "Javascript/Node.js",
+    "mode": "daemon",
+    "adminUI": {
+      "config": "json"
+    },
+    "messagebox": true,
+    "restartAdapters": [],
+    "dependencies": [
+      {
+        "js-controller": ">=5.0.0"
+      }
+    ]
+  },
+  "native": {
+    "port": 8095,
+    "base": "",
+    "j1": "",
+    "j2": "",
+    "grip": "",
+    "auto": "",
+    "wlan": "",
+    "baseIst": "",
+    "j1Ist": "",
+    "j2Ist": "",
+    "gripIst": ""
+  },
+  "objects": [],
+  "instanceObjects": []
+}

@@ -1,0 +1,46 @@
+{
+  "i18n": false,
+  "type": "tabs",
+  "items": {
+    "general": {
+      "type": "panel",
+      "label": "Allgemein",
+      "items": {
+        "port": {
+          "type": "number",
+          "label": "HTTP-Port der Oberflaeche",
+          "min": 1024,
+          "max": 65535,
+          "sm": 12,
+          "md": 4
+        },
+        "hint": {
+          "type": "staticText",
+          "text": "Die Oberflaeche laeuft unter http://&lt;iobroker-host&gt;:PORT/ und schreibt ausschliesslich auf die hier eingetragenen Datenpunkte.",
+          "sm": 12
+        }
+      }
+    },
+    "states": {
+      "type": "panel",
+      "label": "Datenpunkte",
+      "items": {
+        "info": {
+          "type": "staticText",
+          "text": "Vollstaendige IDs eintragen, z. B. zigbee.0.e8f60afffefd3000.base. Leere Felder werden nicht bedient.",
+          "sm": 12
+        },
+        "base": { "type": "text", "label": "Basis - Geschwindigkeit (-100..100)", "sm": 12, "md": 6 },
+        "j1": { "type": "text", "label": "Gelenk 1 - Geschwindigkeit (-100..100)", "sm": 12, "md": 6 },
+        "j2": { "type": "text", "label": "Gelenk 2 - Geschwindigkeit (-100..100)", "sm": 12, "md": 6 },
+        "grip": { "type": "text", "label": "Greifer - Winkel (0..180)", "sm": 12, "md": 6 },
+        "auto": { "type": "text", "label": "AUTO-Modus (0/1)", "sm": 12, "md": 6 },
+        "wlan": { "type": "text", "label": "WLAN-Modus erzwingen (0/1)", "sm": 12, "md": 6 },
+        "baseIst": { "type": "text", "label": "Basis Ist (optional)", "sm": 12, "md": 6 },
+        "j1Ist": { "type": "text", "label": "Gelenk 1 Ist (optional)", "sm": 12, "md": 6 },
+        "j2Ist": { "type": "text", "label": "Gelenk 2 Ist (optional)", "sm": 12, "md": 6 },
+        "gripIst": { "type": "text", "label": "Greifer Ist (optional)", "sm": 12, "md": 6 }
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "iobroker.robotarm",
+  "version": "0.1.0",
+  "description": "Web-Oberflaeche fuer den L One Roboterarm, gesteuert ueber frei waehlbare ioBroker-Datenpunkte (z. B. zigbee.0.<ieee>.base)",
+  "main": "main.js",
+  "scripts": {
+    "test": "node -c main.js"
+  },
+  "keywords": ["ioBroker", "robotarm", "zigbee", "esp32"],
+  "author": "Elzershark",
+  "license": "MIT",
+  "dependencies": {
+    "@iobroker/adapter-core": "^3.2.2"
+  }
+}

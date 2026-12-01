@@ -486,7 +486,62 @@ Aufruf aus einer Automation: `action: rest_command.robotarm_grip` mit
 
 ---
 
-## 8. Dateien
+## 8. ioBroker-Adapter: Web-UI auch im Zigbee-Modus
+
+Im Zigbee-Modus hat das Gerät kein WLAN und damit keine eigene Web-UI. Damit
+du trotzdem dieselbe Oberfläche bekommst, liegt hier ein kleiner
+ioBroker-Adapter: **`iobroker-adapter/`**. Er bringt eine Web-Oberfläche auf
+den ioBroker-Host und schreibt auf **frei konfigurierbare Datenpunkte** — im
+Zigbee-Betrieb also auf `zigbee.0.<ieee>.base` usw.
+
+![Adapter-UI](docs/adapter-ui.png)
+
+### 8.1 Installation
+
+```bash
+# auf dem ioBroker-Host
+sudo cp -r iobroker-adapter /opt/iobroker/node_modules/iobroker.robotarm
+sudo chown -R iobroker:iobroker /opt/iobroker/node_modules/iobroker.robotarm
+cd /opt/iobroker
+sudo -u iobroker iobroker add robotarm        # legt Instanz robotarm.0 an
+sudo -u iobroker iobroker restart robotarm.0
+```
+
+Danach läuft die Oberfläche unter `http://<iobroker-host>:8095/` (Port in den
+Instanz-Einstellungen änderbar).
+
+### 8.2 Datenpunkte in den Einstellungen
+
+Die Instanz-Einstellungen haben zwei Reiter: *Allgemein* (Port) und
+*Datenpunkte*. Dort trägst du die vollen IDs ein — leere Felder werden
+einfach nicht bedient.
+
+| Feld | Beispielwert |
+|---|---|
+| Basis | `zigbee.0.e8f60afffefd3000.base` |
+| Gelenk 1 | `zigbee.0.e8f60afffefd3000.j1` |
+| Gelenk 2 | `zigbee.0.e8f60afffefd3000.j2` |
+| Greifer | `zigbee.0.e8f60afffefd3000.grip` |
+| AUTO | `zigbee.0.e8f60afffefd3000.auto` |
+| WLAN | `zigbee.0.e8f60afffefd3000.wlan` |
+| Ist-Werte (optional) | `…base_ist`, `…j1_ist`, `…j2_ist`, `…grip_ist` |
+
+Der Adapter schreibt mit `ack=false` auf die Ziele, also genau so, wie es der
+Zigbee-Adapter erwartet. Die Oberfläche liest die Werte zyklisch zurück und
+zeigt auch Änderungen von außen (Skript, Alexa, anderes Dashboard).
+
+### 8.3 Grenzen
+
+- Reine Bedienoberfläche: keine eigene Logik, kein Speichern — alle Werte
+  stehen in den Datenpunkten.
+- Zeigt die Werte des **gerade aktiven** Modus. Ist der Arm im WLAN, sind die
+  Zigbee-Datenpunkte alt; umgekehrt genauso. Das ist kein Fehler des Adapters.
+- Der 8-s-Timeout der Firmware gilt zusätzlich: ohne neuen Befehl stoppen die
+  Motoren im Zigbee-Modus von selbst.
+
+---
+
+## 9. Dateien
 
 | Datei | Inhalt |
 |---|---|
@@ -495,6 +550,8 @@ Aufruf aus einer Automation: `action: rest_command.robotarm_grip` mit
 | `iobroker/robotarm-converter.js` | externer Konverter für ioBroker.zigbee |
 | `secrets.h.example` | Vorlage für WLAN-/OTA-Zugang |
 | `docs/ui.png` | Screenshot der Web-UI |
+| `docs/adapter-ui.png` | Screenshot der Adapter-Oberfläche |
+| `iobroker-adapter/` | ioBroker-Adapter (UI auf konfigurierbaren Datenpunkten) |
 | `.gitignore` | schließt `secrets.h` und Build-Artefakte aus |
 
 Lizenz: privat / noch festzulegen.
