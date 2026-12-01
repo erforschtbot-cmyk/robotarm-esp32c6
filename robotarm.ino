@@ -38,7 +38,7 @@
 #endif
 
 // ---------------- Pins ----------------
-const char *FW_VERSION = "v4.0.3";
+const char *FW_VERSION = "v4.1.0";
 const int M_PWM = 4, M_DIR = 5;
 const int S_J1  = 6;
 const int S_J2  = 10;
@@ -426,61 +426,154 @@ const char PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0a0e17;color:#c8e6ff;font-family:ui-monospace,Menlo,Consolas,monospace}
-header{padding:18px 22px;border-bottom:1px solid #1b2b40;display:flex;justify-content:space-between;align-items:center}
+header{padding:16px 22px;border-bottom:1px solid #1b2b40;display:flex;justify-content:space-between;align-items:center}
 h1{margin:0;font-size:17px;letter-spacing:3px;color:#4fd1ff;font-weight:600}
 .dot{width:9px;height:9px;border-radius:50%;background:#2ecc71;box-shadow:0 0 10px #2ecc71}
-.wrap{padding:18px;display:grid;gap:14px;max-width:760px;margin:0 auto}
-.card{background:#101827;border:1px solid #1b2b40;border-radius:12px;padding:14px 16px}
-.row{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-.name{font-size:13px;letter-spacing:1px;color:#7fa8c9}
-.val{font-size:15px;color:#4fd1ff;font-weight:700;min-width:64px;text-align:right}
-input[type=range]{-webkit-appearance:none;width:100%;height:26px;background:transparent;cursor:pointer}
-input[type=range]::-webkit-slider-runnable-track{height:6px;background:#1b2b40;border-radius:3px}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:#4fd1ff;box-shadow:0 0 12px #4fd1ff88}
-input[type=range]::-moz-range-track{height:6px;background:#1b2b40;border-radius:3px}
-input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#4fd1ff}
-button{width:100%;padding:14px;border-radius:10px;border:1px solid #ff4d6d55;background:#1a0f14;color:#ff4d6d;font-family:inherit;font-size:14px;letter-spacing:2px;cursor:pointer;margin-bottom:10px}
+.wrap{padding:18px;display:grid;gap:16px;max-width:1020px;margin:0 auto}
+.rig{position:relative;display:grid;grid-template-columns:minmax(230px,1fr) minmax(320px,1.35fr);gap:22px;align-items:center}
+.armwrap{display:flex;justify-content:center}
+svg.arm{width:100%;max-width:340px;height:auto;display:block;transform:scaleX(-1)}
+.links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.sliders{display:grid;gap:13px}
+.card{background:#101827;border:1px solid #1b2b40;border-left:3px solid var(--c);border-radius:10px;padding:11px 14px;position:relative}
+.card::after{content:"";position:absolute;left:-7px;top:50%;width:7px;height:7px;border-radius:50%;background:var(--c);transform:translateY(-50%);box-shadow:0 0 8px var(--c)}
+.row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.name{font-size:12px;letter-spacing:1px;color:#7fa8c9}
+.val{font-size:14px;color:var(--c);font-weight:700;min-width:52px;text-align:right}
+input[type=range]{-webkit-appearance:none;width:100%;height:24px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:5px;background:#1b2b40;border-radius:3px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7.5px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+input[type=range]::-moz-range-track{height:5px;background:#1b2b40;border-radius:3px}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:var(--c)}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{width:100%;padding:13px;border-radius:10px;border:1px solid #ff4d6d55;background:#1a0f14;color:#ff4d6d;font-family:inherit;font-size:13px;letter-spacing:2px;cursor:pointer}
 button:active{background:#2a1620}
 button.on{border-color:#2ecc7155;background:#0f1a13;color:#2ecc71}
-button.zb{border-color:#a78bfa55;background:#14101f;color:#a78bfa}
-.hint{font-size:11px;color:#54718c;margin-top:6px;letter-spacing:.5px}
+button.zb{grid-column:1/-1;border-color:#a78bfa55;background:#14101f;color:#a78bfa}
+.hint{font-size:11px;color:#54718c;letter-spacing:.4px;line-height:1.5}
+@media(max-width:720px){
+  .rig{grid-template-columns:1fr;gap:10px}
+  svg.arm{max-width:260px}
+  .links{display:none}
+}
 </style></head><body>
 <header><h1>ROBOT ARM</h1><div class="dot" id="d"></div></header>
 <div class="wrap">
-<button id="auto">AUTO: AUS</button>
-<div class="card"><div class="row"><span class="name">BASE (TT-Motor)</span><span class="val" id="v0">0</span></div>
-<input type="range" id="base" min="-100" max="100" value="0"></div>
-<div class="card"><div class="row"><span class="name">GELENK 1 (360°)</span><span class="val" id="v1">0</span></div>
-<input type="range" id="j1" min="-100" max="100" value="0">
-<div class="hint">0 = Stop · negativ = links · positiv = rechts</div></div>
-<div class="card"><div class="row"><span class="name">GELENK 2 (360°)</span><span class="val" id="v2">0</span></div>
-<input type="range" id="j2" min="-100" max="100" value="0">
-<div class="hint">0 = Stop · negativ = links · positiv = rechts</div></div>
-<div class="card"><div class="row"><span class="name">GREIFER (180°)</span><span class="val" id="v3">90</span></div>
-<input type="range" id="grip" min="0" max="180" value="90">
-<div class="hint">0 = zu · 180 = offen</div></div>
-<button id="stop">ALLES STOP</button>
-<button class="zb" id="zb">ZIGBEE-MODUS</button>
-<div class="hint">Wechselt ins Zigbee-Netz (WLAN-UI geht aus). Zurueck ueber den Datenpunkt <b>wlan</b> = 1.</div>
+  <div class="rig" id="rig">
+    <div class="armwrap">
+      <svg class="arm" viewBox="0 0 300 430" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#cfe6ff"/><stop offset="1" stop-color="#8fb4d4"/>
+          </linearGradient>
+        </defs>
+        <!-- Sockel -->
+        <rect x="70" y="352" width="160" height="46" rx="12" fill="#0c1420" stroke="#2b4460" stroke-width="2"/>
+        <ellipse cx="150" cy="352" rx="72" ry="17" fill="#0c1420" stroke="#2b4460" stroke-width="2"/>
+        <ellipse cx="150" cy="333" rx="62" ry="16" fill="#132033" stroke="#3a5a7a" stroke-width="2"/>
+        <!-- Unterarm -->
+        <line x1="150" y1="330" x2="141" y2="242" stroke="url(#g1)" stroke-width="34" stroke-linecap="round"/>
+        <!-- Schulter -->
+        <circle cx="141" cy="242" r="24" fill="#101827" stroke="#9fc6e8" stroke-width="3"/>
+        <circle cx="141" cy="242" r="7" fill="#4fd1ff" opacity=".65"/>
+        <!-- Oberarm -->
+        <line x1="141" y1="239" x2="190" y2="168" stroke="url(#g1)" stroke-width="26" stroke-linecap="round"/>
+        <!-- Ellbogen -->
+        <circle cx="190" cy="168" r="18" fill="#101827" stroke="#9fc6e8" stroke-width="3"/>
+        <circle cx="190" cy="168" r="5.5" fill="#4fd1ff" opacity=".65"/>
+        <!-- Handgelenk -->
+        <line x1="190" y1="165" x2="206" y2="112" stroke="url(#g1)" stroke-width="17" stroke-linecap="round"/>
+        <!-- Greifer -->
+        <rect x="195" y="100" width="24" height="18" rx="5" fill="#132033" stroke="#9fc6e8" stroke-width="2"/>
+        <path d="M199 104 C191 90 183 82 176 72" stroke="#9fc6e8" stroke-width="9" fill="none" stroke-linecap="round"/>
+        <path d="M215 104 C223 90 231 82 238 72" stroke="#9fc6e8" stroke-width="9" fill="none" stroke-linecap="round"/>
+        <!-- Ankerpunkte fuer die Verbindungslinien -->
+        <circle id="a-base" cx="150" cy="338" r="5" fill="#4fd1ff"/>
+        <circle id="a-j1"   cx="141" cy="242" r="5" fill="#7ee787"/>
+        <circle id="a-j2"   cx="190" cy="168" r="5" fill="#ffb86b"/>
+        <circle id="a-grip" cx="207" cy="109" r="5" fill="#ff79c6"/>
+      </svg>
+    </div>
+    <svg class="links" id="links"></svg>
+    <div class="sliders">
+      <div class="card" data-axis="grip" style="--c:#ff79c6">
+        <div class="row"><span class="name">GREIFER</span><span class="val" id="v3">90</span></div>
+        <input type="range" id="grip" min="0" max="180" value="90">
+      </div>
+      <div class="card" data-axis="j2" style="--c:#ffb86b">
+        <div class="row"><span class="name">GELENK 2</span><span class="val" id="v2">0</span></div>
+        <input type="range" id="j2" min="-100" max="100" value="0">
+      </div>
+      <div class="card" data-axis="j1" style="--c:#7ee787">
+        <div class="row"><span class="name">GELENK 1</span><span class="val" id="v1">0</span></div>
+        <input type="range" id="j1" min="-100" max="100" value="0">
+      </div>
+      <div class="card" data-axis="base" style="--c:#4fd1ff">
+        <div class="row"><span class="name">BASE (Drehteller)</span><span class="val" id="v0">0</span></div>
+        <input type="range" id="base" min="-100" max="100" value="0">
+      </div>
+    </div>
+  </div>
+  <div class="controls">
+    <button id="auto">AUTO: AUS</button>
+    <button id="stop">ALLES STOP</button>
+    <button class="zb" id="zb">ZIGBEE-MODUS</button>
+  </div>
+  <div class="hint">Linie zeigt, welcher Regler welches Gelenk bewegt. 0 = Stop, negativ = links, positiv = rechts.<br>
+  Wechsel ins Zigbee-Netz: WLAN-UI geht aus, zurueck ueber Datenpunkt <b>wlan</b> = 1.</div>
 </div>
 <script>
 const el=id=>document.getElementById(id);
+const COLORS={base:'#4fd1ff',j1:'#7ee787',j2:'#ffb86b',grip:'#ff79c6'};
+const ANCHOR={base:'a-base',j1:'a-j1',j2:'a-j2',grip:'a-grip'};
 let auto=false,t=0;
-function send(){
+
+const drawLinks=()=>{
+  const rig=el('rig'), ov=el('links');
+  const rr=rig.getBoundingClientRect();
+  ov.setAttribute('viewBox','0 0 '+Math.round(rr.width)+' '+Math.round(rr.height));
+  while(ov.firstChild) ov.removeChild(ov.firstChild);
+  if(rr.width<720) return;
+  for(const k in ANCHOR){
+    const card=document.querySelector('[data-axis="'+k+'"]');
+    const a=el(ANCHOR[k]);
+    if(!card||!a) continue;
+    const cr=card.getBoundingClientRect(), ar=a.getBoundingClientRect();
+    const x1=cr.left-rr.left-8, y1=cr.top-rr.top+cr.height/2;
+    const x2=ar.left-rr.left+ar.width/2, y2=ar.top-rr.top+ar.height/2;
+    const ns='http://www.w3.org/2000/svg';
+    const ln=document.createElementNS(ns,'polyline');
+    ln.setAttribute('points', x1+','+y1+' '+(x1-10)+','+y1+' '+x2+','+(y2+0));
+    ln.setAttribute('fill','none');
+    ln.setAttribute('stroke',COLORS[k]);
+    ln.setAttribute('stroke-width','1.4');
+    ln.setAttribute('stroke-dasharray','5 4');
+    ln.setAttribute('opacity','.85');
+    ov.appendChild(ln);
+    const dot=document.createElementNS(ns,'circle');
+    dot.setAttribute('cx',x2); dot.setAttribute('cy',y2); dot.setAttribute('r','7');
+    dot.setAttribute('fill',COLORS[k]); dot.setAttribute('opacity','.18');
+    ov.appendChild(dot);
+  }
+};
+window.addEventListener('resize',()=>setTimeout(drawLinks,60));
+window.addEventListener('orientationchange',()=>setTimeout(drawLinks,120));
+
+const send=()=>{
   const q=`base=${el('base').value}&j1=${el('j1').value}&j2=${el('j2').value}&grip=${el('grip').value}&auto=${auto?1:0}`;
   fetch('/api?'+q).then(()=>{el('d').style.background='#2ecc71';}).catch(()=>{el('d').style.background='#ff4d6d';});
-}
-function upd(){
+};
+const upd=()=>{
   el('v0').textContent=el('base').value; el('v1').textContent=el('j1').value;
   el('v2').textContent=el('j2').value; el('v3').textContent=el('grip').value;
-}
+};
 ['base','j1','j2','grip'].forEach(id=>{
   el(id).addEventListener('input',()=>{if(auto){toggleAuto(false);} upd();clearTimeout(t);t=setTimeout(send,60);});
 });
-function toggleAuto(v){
+const toggleAuto=v=>{
   auto=v; el('auto').textContent='AUTO: '+(auto?'AN':'AUS');
   el('auto').className=auto?'on':''; send();
-}
+};
 el('auto').onclick=()=>toggleAuto(!auto);
 el('stop').onclick=()=>{if(auto)toggleAuto(false);['base','j1','j2'].forEach(id=>el(id).value=0);upd();send();};
 el('zb').onclick=()=>{
@@ -499,6 +592,7 @@ fetch('/state').then(r=>r.json()).then(d=>{
   if(d.auto=="1"){auto=true;el('auto').textContent='AUTO: AN';el('auto').className='on';}
 }).catch(()=>{});
 upd();
+setTimeout(drawLinks,150);
 </script></body></html>)HTML";
 
 void handleRoot() {

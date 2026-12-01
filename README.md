@@ -5,7 +5,7 @@ TT-Getriebemotor (DRV8833), zwei 360°-Servos als Gelenke und ein 180°-Servo
 als Greifer. Bedienung über eine Web-Oberfläche im WLAN, inklusive
 AUTO-Modus, OTA-Update und Zustandsspeicher im NVS.
 
-**Version:** v4.0.3 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
+**Version:** v4.1.0 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
 
 Zwei Betriebsmodi, umschaltbar ohne Neuflashen:
 **WLAN** (Web-UI + OTA) und **Zigbee** (Endgerät am ioBroker-Zigbee-Adapter).
@@ -181,6 +181,14 @@ Erfolg **nur** über die Versionskonstante in `/state` prüfen — die
 
 Werte: Base/Gelenk 1/2 **−100…100** (Prozent, Vorzeichen = Richtung),
 Greifer **0…180** (Grad).
+
+![Web-UI](docs/ui.png)
+
+Die Regler stehen in der Reihenfolge des Arms — oben der Greifer, unten die
+Basis. Eine gestrichelte Linie führt von jedem Regler zu seinem Gelenk, die
+Farbe markiert den Punkt am Arm. So ist ohne Beschriftung klar, welcher
+Regler welche Achse bewegt. Auf schmalen Displays entfallen die Linien, dann
+bleiben Farbe und Reihenfolge als Zuordnung.
 
 **AUTO-Modus:** alle 3–10 Minuten eine Episode von 5–15 s. Bewegt werden nur
 Gelenk 1, Gelenk 2 und der Greifer. **Die Basis bleibt immer stehen** — der
@@ -362,6 +370,7 @@ Position: AUTO-Zustand und Greiferwinkel stehen im NVS.
 | `partitions.csv` | 4-MB-Tabelle: 2 App-Slots (OTA) + `zb_storage` für Zigbee |
 | `iobroker/robotarm-converter.js` | externer Konverter für ioBroker.zigbee |
 | `secrets.h.example` | Vorlage für WLAN-/OTA-Zugang |
+| `docs/ui.png` | Screenshot der Web-UI |
 | `.gitignore` | schließt `secrets.h` und Build-Artefakte aus |
 
 Lizenz: privat / noch festzulegen.
