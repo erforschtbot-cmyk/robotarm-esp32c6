@@ -101,7 +101,7 @@ button.wlan{grid-column:1/-1;border-color:#a78bfa55;background:#14101f;color:#a7
 const el=id=>document.getElementById(id);
 const COLORS={base:'#4fd1ff',j1:'#7ee787',j2:'#ffb86b',grip:'#ff79c6'};
 const ANCHOR={base:'a-base',j1:'a-j1',j2:'a-j2',grip:'a-grip'};
-let auto=false,t=0,held=null;
+let auto=false,t=0,held=null,gripHeld=false;
 
 const drawLinks=()=>{
   const rig=el('rig'), ov=el('links');
@@ -142,6 +142,9 @@ const upd=()=>{
 ['base','j1','j2','grip'].forEach(id=>{
   el(id).addEventListener('input',()=>{if(auto){toggleAuto(false);} upd();clearTimeout(t);t=setTimeout(send,60);});
 });
+el('grip').addEventListener('pointerdown',()=>{gripHeld=true;});
+window.addEventListener('pointerup',()=>{gripHeld=false;});
+window.addEventListener('touchend',()=>{gripHeld=false;});
 ['base','j1','j2'].forEach(id=>{
   el(id).addEventListener('pointerdown',()=>{held=el(id);});
   el(id).addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight')held=el(id);});
@@ -176,6 +179,7 @@ setInterval(()=>{
     for(const k of ['base','j1','j2','grip']){
       const e=el(k);
       if(held===e) continue;
+      if(k==='grip' && gripHeld) continue;
       if(document.activeElement===e) continue;
       if(d[k]!==undefined && +d[k]!==+e.value) e.value=d[k];
     }

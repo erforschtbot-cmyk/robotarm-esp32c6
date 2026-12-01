@@ -530,6 +530,12 @@ Der Adapter schreibt mit `ack=false` auf die Ziele, also genau so, wie es der
 Zigbee-Adapter erwartet. Die Oberfläche liest die Werte zyklisch zurück und
 zeigt auch Änderungen von außen (Skript, Alexa, anderes Dashboard).
 
+Beim **Greifer** zeigt der Regler den Ist-Winkel aus `…grip_ist`, sofern
+eingetragen. Grund: Der Sollwert `…grip` kann nach einem Reboot veraltet sein,
+wenn das Gerät seinen Winkel aus dem NVS wiederherstellt. Die Achsen Basis,
+Gelenk 1 und 2 zeigen dagegen den Sollwert (also die Geschwindigkeit) — ihr
+Istwert ist im Stand immer 0.
+
 ### 8.3 Grenzen
 
 - Reine Bedienoberfläche: keine eigene Logik, kein Speichern — alle Werte

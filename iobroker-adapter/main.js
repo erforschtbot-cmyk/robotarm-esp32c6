@@ -122,13 +122,18 @@ class RobotArm extends utils.Adapter {
         }
 
         if (url.pathname === '/state') {
+            // Der Greifer ist eine Position: wenn ein Ist-Datenpunkt
+            // konfiguriert ist, zeigt die Oberflaeche den tatsaechlichen
+            // Winkel statt des letzten Sollwerts (der nach einem Reboot
+            // veraltet sein kann).
+            const gripIst = this.dp.grip_ist ? Number(this.cache.grip_ist) : NaN;
             const out = {
                 ver: 'ioBroker',
                 mode: 'zigbee',
                 base: Number(this.cache.base) || 0,
                 j1: Number(this.cache.j1) || 0,
                 j2: Number(this.cache.j2) || 0,
-                grip: Number(this.cache.grip) || 0,
+                grip: Number.isFinite(gripIst) ? Math.round(gripIst) : (Number(this.cache.grip) || 0),
                 auto: Number(this.cache.auto) ? 1 : 0,
             };
             for (const suffix of Object.values(IST_KEYS)) {

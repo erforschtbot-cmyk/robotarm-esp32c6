@@ -38,7 +38,7 @@
 #endif
 
 // ---------------- Pins ----------------
-const char *FW_VERSION = "v4.1.2";
+const char *FW_VERSION = "v4.1.3";
 const int M_PWM = 4, M_DIR = 5;
 const int S_J1  = 6;
 const int S_J2  = 10;
@@ -382,6 +382,18 @@ void zigbeeTick() {
       prefs.putBool("zbjoined", true);
       g_zbJoinedBefore = true;
     }
+    // Ist-Zustand in die Ausgangs-Attribute spiegeln: sonst zeigt ioBroker
+    // nach einem Reboot die alten Sollwerte, obwohl das Geraet anders steht.
+    zbBase.setAnalogOutput(g_base);
+    zbJ1.setAnalogOutput(g_j1);
+    zbJ2.setAnalogOutput(g_j2);
+    zbGrip.setAnalogOutput(g_grip);
+    zbAuto.setAnalogOutput(g_auto ? 1 : 0);
+    zbBase.reportAnalogOutput();
+    zbJ1.reportAnalogOutput();
+    zbJ2.reportAnalogOutput();
+    zbGrip.reportAnalogOutput();
+    zbAuto.reportAnalogOutput();
     Serial.println(F("Zigbee: verbunden"));
   }
 
