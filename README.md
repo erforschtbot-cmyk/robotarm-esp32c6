@@ -215,7 +215,7 @@ Erfolg **nur** ueber die Versionskonstante in `/state` pruefen — die
 | `/forget?wifi=1` | loescht WLAN-Zugang, Neustart in den Setup-AP |
 
 Werte: Base/Gelenk 1/2 **−100…100** (Prozent, Vorzeichen = Richtung),
-Greifer **0…180** (Grad).
+Greifer **80…180** Grad (80 = zu, darunter mechanischer Anschlag — die Firmware klemmt).
 
 ![Web-UI](docs/ui.png)
 
@@ -582,7 +582,7 @@ Interview abwarten — das Gerät heißt `LOneArm_erforscht`.
 | Entität | Bedeutung |
 |---|---|
 | `number.…_base`, `…_j1`, `…_j2` | Geschwindigkeit −100…100 |
-| `number.…_grip` | Greiferwinkel 0…180° |
+| `number.…_grip` | Greiferwinkel 80…180° |
 | `number.…_auto` | Automatik 0/1 |
 | `number.…_wlan` | 1 = zurück ins WLAN |
 | `sensor.…_base_ist`, `…_j1_ist`, `…_j2_ist`, `…_grip_ist` | Rückmeldung |
