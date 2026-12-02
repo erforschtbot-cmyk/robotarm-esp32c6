@@ -28,6 +28,8 @@ jobs:
         run: |
           set -eu
           echo "Tag: $TAG"
-          ls -l firmware/*.bin
-          gh release upload "$TAG" firmware/*.bin --clobber
+          FILE="firmware/robotarm-${TAG}-merged.bin"
+          test -f "$FILE"
+          ls -l "$FILE"
+          gh release upload "$TAG" "$FILE" --clobber
           gh release view "$TAG" --json assets --jq '.assets[].name'
