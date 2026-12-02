@@ -1,0 +1,65 @@
+title: Roboterarm
+views:
+  - title: Steuerung
+    path: arm
+    icon: mdi:robot
+    cards:
+      - type: markdown
+        content: >
+          **L One Roboterarm** – Achsen sind Geschwindigkeiten.
+          Tasten fahren 2 Sekunden und stoppen dann. Der Greifer bleibt stehen.
+      - type: entities
+        title: Status
+        entities:
+          - entity: sensor.0xe8f60afffefd3000_grip_ist
+            name: Greifer (Ist)
+          - entity: sensor.0xe8f60afffefd3000_base_ist
+            name: Basis (Ist)
+          - entity: sensor.0xe8f60afffefd3000_j1_ist
+            name: Gelenk 1 (Ist)
+          - entity: sensor.0xe8f60afffefd3000_j2_ist
+            name: Gelenk 2 (Ist)
+      - type: entities
+        title: Greifer
+        entities:
+          - entity: number.0xe8f60afffefd3000_grip
+            name: Sollwinkel
+          - entity: script.robotarm_greifer_auf
+            name: Oeffnen (170 Grad)
+          - entity: script.robotarm_greifer_zu
+            name: Schliessen (20 Grad)
+      - type: grid
+        columns: 2
+        square: false
+        cards:
+          - type: button
+            name: Basis links
+            icon: mdi:rotate-left
+            tap_action: { action: call-service, service: script.robotarm_base_links }
+          - type: button
+            name: Basis rechts
+            icon: mdi:rotate-right
+            tap_action: { action: call-service, service: script.robotarm_base_rechts }
+          - type: button
+            name: Gelenk 1 links
+            icon: mdi:arrow-left-bold
+            tap_action: { action: call-service, service: script.robotarm_j1_links }
+          - type: button
+            name: Gelenk 1 rechts
+            icon: mdi:arrow-right-bold
+            tap_action: { action: call-service, service: script.robotarm_j1_rechts }
+          - type: button
+            name: Gelenk 2 links
+            icon: mdi:arrow-left-bold
+            tap_action: { action: call-service, service: script.robotarm_j2_links }
+          - type: button
+            name: Gelenk 2 rechts
+            icon: mdi:arrow-right-bold
+            tap_action: { action: call-service, service: script.robotarm_j2_rechts }
+      - type: entities
+        title: Automatik
+        entities:
+          - entity: script.robotarm_auto_an
+          - entity: script.robotarm_auto_aus
+          - entity: script.robotarm_stop
+          - entity: script.robotarm_wlan

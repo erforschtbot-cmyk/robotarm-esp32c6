@@ -1,0 +1,125 @@
+# Roboterarm (Zigbee2MQTT) - Skripte fuer Home Assistant
+# IEEE ggf. anpassen: 0xe8f60afffefd3000
+robotarm_base_links:
+  alias: "Arm: Basis links"
+  icon: mdi:rotate-left
+  mode: restart
+  sequence:
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_base }
+      data: { value: -40 }
+    - delay: "00:00:02"
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_base }
+      data: { value: 0 }
+robotarm_base_rechts:
+  alias: "Arm: Basis rechts"
+  icon: mdi:rotate-right
+  mode: restart
+  sequence:
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_base }
+      data: { value: 40 }
+    - delay: "00:00:02"
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_base }
+      data: { value: 0 }
+robotarm_j1_links:
+  alias: "Arm: Gelenk 1 links"
+  icon: mdi:arrow-left-bold
+  mode: restart
+  sequence:
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_j1 }
+      data: { value: -50 }
+    - delay: "00:00:02"
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_j1 }
+      data: { value: 0 }
+robotarm_j1_rechts:
+  alias: "Arm: Gelenk 1 rechts"
+  icon: mdi:arrow-right-bold
+  mode: restart
+  sequence:
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_j1 }
+      data: { value: 50 }
+    - delay: "00:00:02"
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_j1 }
+      data: { value: 0 }
+robotarm_j2_links:
+  alias: "Arm: Gelenk 2 links"
+  icon: mdi:arrow-left-bold
+  mode: restart
+  sequence:
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_j2 }
+      data: { value: -50 }
+    - delay: "00:00:02"
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_j2 }
+      data: { value: 0 }
+robotarm_j2_rechts:
+  alias: "Arm: Gelenk 2 rechts"
+  icon: mdi:arrow-right-bold
+  mode: restart
+  sequence:
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_j2 }
+      data: { value: 50 }
+    - delay: "00:00:02"
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_j2 }
+      data: { value: 0 }
+robotarm_greifer_auf:
+  alias: "Arm: Greifer oeffnen"
+  icon: mdi:hand-back-right
+  sequence:
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_grip }
+      data: { value: 170 }
+robotarm_greifer_zu:
+  alias: "Arm: Greifer schliessen"
+  icon: mdi:hand-back-right-off
+  sequence:
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_grip }
+      data: { value: 20 }
+robotarm_auto_an:
+  alias: "Arm: AUTO an"
+  icon: mdi:robot
+  sequence:
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_auto }
+      data: { value: 1 }
+robotarm_auto_aus:
+  alias: "Arm: AUTO aus"
+  icon: mdi:robot-off
+  sequence:
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_auto }
+      data: { value: 0 }
+robotarm_stop:
+  alias: "Arm: Alles stoppen"
+  icon: mdi:stop
+  sequence:
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_base }
+      data: { value: 0 }
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_j1 }
+      data: { value: 0 }
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_j2 }
+      data: { value: 0 }
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_auto }
+      data: { value: 0 }
+robotarm_wlan:
+  alias: "Arm: zurueck ins WLAN"
+  icon: mdi:wifi
+  sequence:
+    - service: number.set_value
+      target: { entity_id: number.0xe8f60afffefd3000_wlan }
+      data: { value: 1 }

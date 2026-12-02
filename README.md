@@ -606,6 +606,25 @@ action:
 Getestet mit Zigbee2MQTT 2.12.1 und Home Assistant 2026.11.1 (EZSP v8):
 Koppeln, Konverter, Entitäten und `grip = 140` → `grip_ist = 140` laufen.
 
+**Fertiges Dashboard:** `homeassistant/z2m-dashboard.yaml` (Lovelace-Ansicht)
+und `homeassistant/z2m-scripts.yaml` (Puls-Skripte). Skripte in die
+`scripts.yaml` übernehmen, Dashboard-Datei nach `/config/` kopieren und in der
+`configuration.yaml` ergänzen:
+
+```yaml
+lovelace:
+  dashboards:
+    robotarm:
+      mode: yaml
+      title: Roboterarm
+      icon: mdi:robot
+      show_in_sidebar: true
+      filename: robotarm_dashboard.yaml
+```
+
+Die Ansicht: Ist-Werte, Greifer-Sollwinkel mit Auf/Zu, Tasten für Basis und
+beide Gelenke (2 s Puls, dann 0), AUTO an/aus, Stop, „zurück ins WLAN".
+
 ### 6.6 Optional: über ioBroker (wenn schon vorhanden)
 
 Wer ioBroker ohnehin betreibt, kann HA über den Adapter anbinden, statt einen
@@ -743,8 +762,10 @@ Istwert ist im Stand immer 0.
 | `partitions.csv` | 4-MB-Tabelle: 2 App-Slots (OTA) + `zb_storage` für Zigbee |
 | `iobroker/robotarm-converter.js` | externer Konverter für ioBroker.zigbee |
 | `z2m/robotarm.mjs` | externer Konverter für Zigbee2MQTT (getestet) |
-| `homeassistant/robotarm.yaml` | HA-Paket: REST-Sensor, Kommandos, Skripte |
-| `homeassistant/dashboard.yaml` | HA-Lovelace-Ansicht |
+| `homeassistant/robotarm.yaml` | HA-Paket für die ioBroker-Brücke (optional) |
+| `homeassistant/z2m-dashboard.yaml` | Lovelace-Ansicht für Z2M-Entitäten |
+| `homeassistant/z2m-scripts.yaml` | Puls-Skripte für Basis/Gelenke (Z2M) |
+| `homeassistant/dashboard.yaml` | Lovelace-Ansicht für die ioBroker-Brücke |
 | `secrets.h.example` | Vorlage für WLAN-/OTA-Zugang |
 | `firmware/robotarm-v5.2.0-merged.bin` | fertige Firmware zum Flashen (ohne Zugangsdaten); ältere Versionen liegen daneben |
 | `docs/ui.png` | Screenshot der Web-UI |
