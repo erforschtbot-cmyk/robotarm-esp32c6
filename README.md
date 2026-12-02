@@ -52,6 +52,10 @@ Für Zigbee: Converter einbinden, Permit Join öffnen, Button **ZIGBEE-MODUS**
 
 > Servos **niemals** über den 5-V-Pin des ESP32 versorgen. Das killt bei
 > Lastspitzen den Regler (auf einem Arduino-Nano-Klon bereits passiert).
+>
+> Das Board selbst darf an derselben 5–6-V-Schiene hängen (5V-Pin) — dann
+> **USB nur zum Flashen** anstecken und danach abziehen. Nie USB und Netzteil
+> gleichzeitig, sonst speist du in den USB-Port zurück.
 
 ---
 
