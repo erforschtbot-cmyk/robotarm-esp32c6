@@ -53,7 +53,7 @@
 #endif
 
 // ---------------- Pins ----------------
-const char *FW_VERSION = "v5.3.0";
+const char *FW_VERSION = "v5.4.2";
 const int M_PWM = 4, M_DIR = 5;
 const int S_J1  = 6;
 const int S_J2  = 10;
@@ -79,6 +79,11 @@ volatile int g_base = 0, g_j1 = 0, g_j2 = 0, g_grip = 90;
 volatile uint32_t g_us1 = 1500, g_us2 = 1500, g_us3 = 1500;
 volatile bool g_servoOn = true;
 uint32_t g_lastMove = 0;
+// Totmann fuer die Web-Oberflaeche: solange der Regler gehalten wird, schickt
+// die Seite alle 200 ms ein Update. Bleibt es aus (Loslassen, Paketverlust),
+// stoppen Basis und Gelenke nach 800 ms von selbst.
+bool     g_webHold   = false;
+uint32_t g_webCmdAt  = 0;
 const uint32_t SERVO_HOLD_MS = 2500;   // Nachlauf, danach Pulse aus
 
 WebServer server(8088);
@@ -301,10 +306,10 @@ void zbManual() {
   g_servoOn = true;
 }
 
-void onZbBase(float v) { zbManual(); g_base = constrain((int)lroundf(v), -100, 100); applyAll(); }
-void onZbJ1(float v)   { zbManual(); g_j1   = constrain((int)lroundf(v), -100, 100); applyAll(); }
-void onZbJ2(float v)   { zbManual(); g_j2   = constrain((int)lroundf(v), -100, 100); applyAll(); }
-void onZbGrip(float v) { zbManual(); g_grip = constrain((int)lroundf(v), GRIP_MIN, 180); prefs.putInt("grip", g_grip); applyAll(); }
+void onZbBase(float v) { g_webHold = false; zbManual(); g_base = constrain((int)lroundf(v), -100, 100); applyAll(); }
+void onZbJ1(float v)   { g_webHold = false; zbManual(); g_j1   = constrain((int)lroundf(v), -100, 100); applyAll(); }
+void onZbJ2(float v)   { g_webHold = false; zbManual(); g_j2   = constrain((int)lroundf(v), -100, 100); applyAll(); }
+void onZbGrip(float v) { g_webHold = false; zbManual(); g_grip = constrain((int)lroundf(v), GRIP_MIN, 180); prefs.putInt("grip", g_grip); applyAll(); }
 
 void onZbAuto(float v) {
   bool a = v >= 0.5f;
@@ -612,7 +617,7 @@ window.addEventListener('resize',()=>setTimeout(drawLinks,60));
 window.addEventListener('orientationchange',()=>setTimeout(drawLinks,120));
 
 const send=()=>{
-  const q=`base=${el('base').value}&j1=${el('j1').value}&j2=${el('j2').value}&grip=${el('grip').value}&auto=${auto?1:0}`;
+  const q=`base=${el('base').value}&j1=${el('j1').value}&j2=${el('j2').value}&grip=${el('grip').value}&auto=${auto?1:0}&hold=1`;
   fetch('/api?'+q).then(()=>{el('d').style.background='#2ecc71';}).catch(()=>{el('d').style.background='#ff4d6d';});
 };
 const upd=()=>{
@@ -625,12 +630,16 @@ const upd=()=>{
 
 // Basis und Gelenke fahren nur, solange der Regler gehalten wird.
 // Beim Loslassen sofort auf 0 (der Greifer bleibt stehen).
-let held=null;
+let held=null,holdTimer=null;
+// Solange der Regler gehalten wird, alle 200 ms nachsendern: die Firmware
+// stoppt sonst nach 800 ms von selbst (Totmann).
+const keepAlive=()=>{ if(holdTimer)return; holdTimer=setInterval(()=>{ if(held) send(); },200); };
 ['base','j1','j2'].forEach(id=>{
-  el(id).addEventListener('pointerdown',()=>{held=el(id);});
-  el(id).addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight')held=el(id);});
+  el(id).addEventListener('pointerdown',()=>{held=el(id);keepAlive();});
+  el(id).addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){held=el(id);keepAlive();}});
 });
 const releaseAxis=()=>{
+  if(holdTimer){clearInterval(holdTimer);holdTimer=null;}
   if(!held)return;
   const e=held; held=null;
   if(+e.value!==0){e.value=0;}
@@ -729,6 +738,11 @@ void handleApi() {
   }
   if (!g_auto) {
     if (server.hasArg("base")) g_base = server.arg("base").toInt();
+    // hold=1 schickt nur die Web-Oberflaeche; dann gilt der Totmann.
+    if (server.hasArg("hold") && server.arg("hold").toInt() == 1) {
+      g_webHold  = true;
+      g_webCmdAt = millis();
+    }
     if (server.hasArg("j1"))   g_j1 = server.arg("j1").toInt();
     if (server.hasArg("j2"))   g_j2 = server.arg("j2").toInt();
     if (server.hasArg("grip")) g_grip = constrain(server.arg("grip").toInt(), GRIP_MIN, 180);
@@ -1092,11 +1106,20 @@ void loop() {
   if (g_mode == MODE_ZIGBEE) {
     zigbeeTick();
     if (g_auto) autoTick();
-    if (g_servoOn && (millis() - g_lastMove > SERVO_HOLD_MS)) g_servoOn = false;
+  if (g_servoOn && (millis() - g_lastMove > SERVO_HOLD_MS)) g_servoOn = false;
     delay(5);
     return;
   }
 #endif
+
+  // Totmann: Web-Regler nicht mehr gehalten -> Achsen stoppen
+  if (g_webHold && (millis() - g_webCmdAt > 800)) {
+    g_webHold = false;
+    if (g_base != 0 || g_j1 != 0 || g_j2 != 0) {
+      g_base = 0; g_j1 = 0; g_j2 = 0;
+      applyAll();
+    }
+  }
 
   if (g_setupMode) {
     dns.processNextRequest();

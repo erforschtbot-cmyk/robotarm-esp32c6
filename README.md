@@ -5,7 +5,7 @@ TT-Getriebemotor (DRV8833), zwei 360°-Servos als Gelenke und ein 180°-Servo
 als Greifer. Bedienung über eine Web-Oberfläche im WLAN, inklusive
 AUTO-Modus, OTA-Update und Zustandsspeicher im NVS.
 
-**Version:** v5.3.0 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
+**Version:** v5.4.2 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
 
 > **Schneller machen lassen — auch kostenlos:** Die Anleitung ist so
 > geschrieben, dass eine KI sie abarbeiten kann. ChatGPT-Desktop-App
@@ -31,7 +31,7 @@ Greifer   9G Micro Servo 180°            → GPIO 11
 ```
 
 **Schnellstart:** verkabeln (Abschnitt 2) → fertige
-`firmware/robotarm-v5.3.0-merged.bin` flashen (3.1) → WLAN über den Setup-AP
+`firmware/robotarm-v5.4.2-merged.bin` flashen (3.1) → WLAN über den Setup-AP
 `RobotArm-Setup` einrichten (3.2) → Web-UI auf `http://robotarm.local:8088`.
 Für Zigbee: Converter einbinden, Permit Join öffnen, Button **ZIGBEE-MODUS**
 (Abschnitt 5). Selbst bauen: 3.4.
@@ -131,12 +131,12 @@ kommen.
 
 ### 3.1 Fertige Firmware flashen (ohne Werkzeuge)
 
-Im Repo liegt eine fertige **`firmware/robotarm-v5.3.0-merged.bin`** (4 MB:
+Im Repo liegt eine fertige **`firmware/robotarm-v5.4.2-merged.bin`** (4 MB:
 Bootloader, Partitionstabelle, App). Sie enthält **keine** Zugangsdaten —
 WLAN wird beim ersten Start eingerichtet.
 
 ```bash
-esptool --chip esp32c6 --port /dev/ttyUSB0 write-flash 0x0 robotarm-v5.3.0-merged.bin
+esptool --chip esp32c6 --port /dev/ttyUSB0 write-flash 0x0 robotarm-v5.4.2-merged.bin
 ```
 
 Unter Windows geht auch der *ESP32 Flash Download Tool* (Adresse `0x0`) oder
@@ -223,7 +223,8 @@ Erfolg **nur** ueber die Versionskonstante in `/state` pruefen — die
 | Endpunkt | Zweck |
 |---|---|
 | `/` | Web-UI mit Slidern (Base, Gelenk 1/2, Greifer, AUTO-Schalter) |
-| `/api?base=..&j1=..&j2=..&grip=..` | direkte Ansteuerung |
+| `/api?base=..&j1=..&j2=..&grip=..` | direkte Ansteuerung (läuft, bis 0 gesendet wird) |
+| `/api?…&hold=1` | wie oben, aber mit **Totmann**: ohne Nachschub innerhalb 0,8 s gehen Basis und Gelenke auf 0 — so arbeitet die Web-Oberfläche |
 | `/api?auto=1` / `auto=0` | AUTO-Modus ein/aus |
 | `/state` | JSON: Positionen, `ver`, `host`, `boots`, `rst` (Reset-Grund) |
 | `/log` | Ringpuffer der letzten 24 API-Aufrufe |
@@ -247,6 +248,11 @@ bleiben Farbe und Reihenfolge als Zuordnung.
 Regler gehalten wird; beim Loslassen (Maus, Finger, Stift) geht der Wert
 sofort auf 0 und der Antrieb stoppt. Der Greifer bleibt auf dem eingestellten
 Winkel stehen.
+
+Damit das auch bei wackligem WLAN gilt, schickt die Seite während des Haltens
+alle 200 ms ein Update mit `hold=1`; bleibt es aus, stoppen Basis und Gelenke
+nach **0,8 s** von selbst (Totmann, seit v5.4.2). Ein Befehl **ohne** `hold=1`
+— etwa aus einem Skript — läuft weiter, bis explizit 0 gesendet wird.
 
 **Gelenk 2 ist gegenläufig:** Positiver Wert dreht es in die andere Richtung
 als Gelenk 1. Der Betrag bleibt gleich, also ist die Geschwindigkeit bei
@@ -897,7 +903,7 @@ Istwert ist im Stand immer 0.
 | `homeassistant/robotarm-hold-button.js` | Lovelace-Karte „halten = fahren, loslassen = 0" |
 | `homeassistant/dashboard.yaml` | Lovelace-Ansicht für die ioBroker-Brücke |
 | `secrets.h.example` | Vorlage für WLAN-/OTA-Zugang |
-| `firmware/robotarm-v5.3.0-merged.bin` | fertige Firmware zum Flashen (ohne Zugangsdaten); ältere Versionen liegen daneben |
+| `firmware/robotarm-v5.4.2-merged.bin` | fertige Firmware zum Flashen (ohne Zugangsdaten); ältere Versionen liegen daneben |
 | `docs/ui.png` | Screenshot der Web-UI |
 | `docs/adapter-ui.png` | Screenshot der Adapter-Oberfläche |
 | `iobroker-adapter/` | ioBroker-Adapter (UI auf konfigurierbaren Datenpunkten) |
