@@ -14,6 +14,9 @@ AUTO-Modus, OTA-Update und Zustandsspeicher im NVS.
 > Link auf dieses Repo plus Auftrag „installiere das in meinem
 > ioBroker/Home Assistant". Die KI fragt nur nach Koordinator,
 > IEEE-Adresse und `/config`-Pfad; alles andere steht hier ausgeschrieben.
+> Läuft ioBroker auf einer Linux-Box, ist der Weg über das Plugin
+> **Remote Desktop Commander** (Desktop Commander, Free-Plan: 10.000
+> Tool-Calls/Monat) direkter — der Agent wird dort per Skript installiert.
 
 > **Forum-Anleitung (ioBroker):** [L One Roboterarm 2.0 – Einbindung in ioBroker (Zigbee, Web-Adapter, Home Assistant)](https://www.erforscht.com/forum/index.php?thread/503-l-one-roboterarm-2-0-einbindung-in-iobroker-zigbee-web-adapter-home-assistant/)
 
