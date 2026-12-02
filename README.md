@@ -614,7 +614,7 @@ und `homeassistant/z2m-scripts.yaml` (Puls-Skripte). Skripte in die
 ```yaml
 lovelace:
   dashboards:
-    robotarm:
+    robot-arm:          # Schlüssel MUSS einen Bindestrich enthalten
       mode: yaml
       title: Roboterarm
       icon: mdi:robot
