@@ -7,6 +7,12 @@ AUTO-Modus, OTA-Update und Zustandsspeicher im NVS.
 
 **Version:** v5.3.0 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
 
+> **Schneller machen lassen:** Die Anleitung ist so geschrieben, dass eine KI
+> sie abarbeiten kann — ChatGPT (Remote-Add-on, Agent-Modus) mit dem Link auf
+> dieses Repo und dem Auftrag „installiere das in meinem ioBroker/Home
+> Assistant". Die KI fragt nur nach Koordinator, IEEE-Adresse und dem
+> `/config`-Pfad; alles andere steht hier ausgeschrieben.
+
 > **Forum-Anleitung (ioBroker):** [L One Roboterarm 2.0 – Einbindung in ioBroker (Zigbee, Web-Adapter, Home Assistant)](https://www.erforscht.com/forum/index.php?thread/503-l-one-roboterarm-2-0-einbindung-in-iobroker-zigbee-web-adapter-home-assistant/)
 
 Zwei Betriebsmodi, umschaltbar ohne Neuflashen:
