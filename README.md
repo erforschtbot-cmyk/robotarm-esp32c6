@@ -485,6 +485,10 @@ rest:
 Aufruf aus einer Automation: `action: rest_command.robotarm_grip` mit
 `data: { winkel: 120 }`.
 
+Das gilt für den **WLAN-Modus** des Arms. Im Zigbee-Modus ist das Gerät nicht
+per HTTP erreichbar — dafür gibt es den Weg über den ioBroker-Adapter in
+Abschnitt 6.5.
+
 ### 6.4 Moduswechsel
 
 - **WLAN → Zigbee:** `GET /mode?zb=1` (oder der Button in der UI). Das Gerät
@@ -593,7 +597,8 @@ nicht enthalten.
 
 Im Zigbee-Modus hat das Gerät kein WLAN und damit keine eigene Web-UI. Damit
 du trotzdem dieselbe Oberfläche bekommst, liegt hier ein kleiner
-ioBroker-Adapter: **`iobroker-adapter/`**. Er bringt eine Web-Oberfläche auf
+ioBroker-Adapter: **`iobroker-adapter/`**. Er dient gleichzeitig als Brücke für
+Home Assistant (Abschnitt 6.5). Er bringt eine Web-Oberfläche auf
 den ioBroker-Host und schreibt auf **frei konfigurierbare Datenpunkte** — im
 Zigbee-Betrieb also auf `zigbee.0.<ieee>.base` usw.
 
