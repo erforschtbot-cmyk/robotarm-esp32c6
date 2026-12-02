@@ -717,7 +717,11 @@ name: Basis links
 icon: mdi:rotate-left
 ```
 
-Rechts in der Karte steht der aktuelle Wert der Entität. Für den Greifer ist
+Rechts in der Karte steht der aktuelle Wert der Entität. Karte einfügen:
+Dashboard öffnen → *Bearbeiten → Karte hinzufügen → Manuell* und den Block
+einsetzen (oder direkt in `z2m-dashboard.yaml`).
+
+Für den Greifer ist
 die Karte nicht gedacht — der soll stehen bleiben, dafür die Skripte bzw. eine
 Gradzahl verwenden.
 
