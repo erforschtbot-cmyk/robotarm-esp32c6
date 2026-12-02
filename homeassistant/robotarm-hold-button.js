@@ -15,7 +15,7 @@
  *   3. Karte:
  *        type: custom:robotarm-hold-button
  *        entity: number.0xe8f60afffefd3000_base
- *        value: -40
+ *        value: -80
  *        name: Basis links
  *        icon: mdi:rotate-left
  */
@@ -47,7 +47,7 @@ class RobotArmHoldButton extends HTMLElement {
     }
 
     static getStubConfig() {
-        return { entity: 'number.robotarm_base', value: -40, name: 'Basis links', icon: 'mdi:rotate-left' };
+        return { entity: 'number.robotarm_base', value: -80, name: 'Basis links', icon: 'mdi:rotate-left' };
     }
 
     _build() {

@@ -50,7 +50,7 @@ script:
     icon: mdi:rotate-left
     sequence:
       - service: rest_command.robotarm_base
-        data: { value: -40 }
+        data: { value: -80 }
       - delay: "00:00:02"
       - service: rest_command.robotarm_base
         data: { value: 0 }
@@ -59,7 +59,7 @@ script:
     icon: mdi:rotate-right
     sequence:
       - service: rest_command.robotarm_base
-        data: { value: 40 }
+        data: { value: 80 }
       - delay: "00:00:02"
       - service: rest_command.robotarm_base
         data: { value: 0 }
@@ -110,7 +110,7 @@ script:
     icon: mdi:hand-back-right-off
     sequence:
       - service: rest_command.robotarm_grip
-        data: { value: 20 }
+        data: { value: 80 }
   robotarm_auto_an:
     alias: "Arm: AUTO an"
     icon: mdi:robot
