@@ -81,9 +81,9 @@ Für Zigbee: Converter einbinden, Permit Join öffnen, Button **ZIGBEE-MODUS**
 | `IN1` | GPIO 4 |
 | `IN2` | GPIO 5 |
 | `OUT1` / `OUT2` | TT-Motor (Polung egal, nur Laufrichtung) |
-| `ULT` (= nSLEEP) | **HIGH / 3V3** — sonst schläft der Treiber, Motoren tot |
+| `ULT` (= nSLEEP) | **HIGH / 3V3** — sonst schläft der Treiber. Praktisch: die beiden Kontakte von **J2** mit einem Lötpunkt brücken, dann liegt ULT auf VCC und die Ader entfällt |
 | `EEP` | unbelegt |
-| Jumper `J1` / `J2` | auf `en` (Enable) stecken, oder `ULT` fest auf 3V3 |
+| Jumper `J1` / `J2` | **J2 verlöten** (Lötbrücke) = ULT auf VCC; alternativ ULT mit einer Ader auf 3V3 |
 
 **Wichtig:** `IN2` muss im Betrieb **0** sein, wenn `IN1` PWM führt — nicht
 HIGH. HIGH auf beiden Eingängen ist die Bremse; typisches Fehlerbild ist
