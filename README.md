@@ -5,7 +5,7 @@ TT-Getriebemotor (DRV8833), zwei 360°-Servos als Gelenke und ein 180°-Servo
 als Greifer. Bedienung über eine Web-Oberfläche im WLAN, inklusive
 AUTO-Modus, OTA-Update und Zustandsspeicher im NVS.
 
-**Version:** v5.1.0 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
+**Version:** v5.2.0 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
 
 Zwei Betriebsmodi, umschaltbar ohne Neuflashen:
 **WLAN** (Web-UI + OTA) und **Zigbee** (Endgerät am ioBroker-Zigbee-Adapter).
@@ -18,7 +18,7 @@ Greifer   9G Micro Servo 180°            → GPIO 11
 ```
 
 **Schnellstart:** verkabeln (Abschnitt 2) → fertige
-`firmware/robotarm-v5.1.0-merged.bin` flashen (3.1) → WLAN über den Setup-AP
+`firmware/robotarm-v5.2.0-merged.bin` flashen (3.1) → WLAN über den Setup-AP
 `RobotArm-Setup` einrichten (3.2) → Web-UI auf `http://robotarm.local:8088`.
 Für Zigbee: Converter einbinden, Permit Join öffnen, Button **ZIGBEE-MODUS**
 (Abschnitt 5). Selbst bauen: 3.4.
@@ -111,7 +111,7 @@ kommen.
 
 ### 3.1 Fertige Firmware flashen (ohne Werkzeuge)
 
-Im Repo liegt eine fertige **`firmware/robotarm-v5.1.0-merged.bin`** (4 MB:
+Im Repo liegt eine fertige **`firmware/robotarm-v5.2.0-merged.bin`** (4 MB:
 Bootloader, Partitionstabelle, App). Sie enthält **keine** Zugangsdaten —
 WLAN wird beim ersten Start eingerichtet.
 
@@ -296,6 +296,18 @@ Im Log muss stehen:
 
 Nur der **erste** Join braucht ein offenes Netz. Danach merkt sich das Gerät
 die Netzparameter und joint nach jedem Reboot selbstständig (verifiziert).
+
+**Notfall / frisches Pairing:** In der Web-UI gibt es zwei Knöpfe:
+
+- **ZIGBEE-MODUS** — wechselt ins Zigbee-Netz und nutzt die gespeicherten
+  Netzparameter (Rejoin, kein Permit Join nötig).
+- **ZIGBEE NEU KOPPELN** — löscht vorher den Zigbee-Netzwerkspeicher. Nötig,
+  wenn der Koordinator getauscht wurde, das Netz verloren ging oder das Gerät
+  woanders hin soll. Danach Permit Join öffnen und neu suchen lassen.
+
+Kommt in beiden Fällen kein Netz zustande, fällt das Gerät nach 180 s (erster
+Versuch) bzw. 10 min (schon einmal gejoint) selbstständig ins WLAN zurück —
+man kann sich also nicht aussperren.
 
 ### 5.3.1 Andere Koordinatoren
 
@@ -716,7 +728,7 @@ Istwert ist im Stand immer 0.
 | `homeassistant/robotarm.yaml` | HA-Paket: REST-Sensor, Kommandos, Skripte |
 | `homeassistant/dashboard.yaml` | HA-Lovelace-Ansicht |
 | `secrets.h.example` | Vorlage für WLAN-/OTA-Zugang |
-| `firmware/robotarm-v5.1.0-merged.bin` | fertige Firmware zum Flashen (ohne Zugangsdaten) |
+| `firmware/robotarm-v5.2.0-merged.bin` | fertige Firmware zum Flashen (ohne Zugangsdaten) |
 | `docs/ui.png` | Screenshot der Web-UI |
 | `docs/adapter-ui.png` | Screenshot der Adapter-Oberfläche |
 | `iobroker-adapter/` | ioBroker-Adapter (UI auf konfigurierbaren Datenpunkten) |

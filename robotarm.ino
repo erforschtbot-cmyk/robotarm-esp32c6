@@ -53,7 +53,7 @@
 #endif
 
 // ---------------- Pins ----------------
-const char *FW_VERSION = "v5.1.0";
+const char *FW_VERSION = "v5.2.0";
 const int M_PWM = 4, M_DIR = 5;
 const int S_J1  = 6;
 const int S_J2  = 10;
@@ -382,13 +382,24 @@ void startZigbee() {
   Zigbee.addEndpoint(&zbGripIst);
 
   Zigbee.setTimeout(30000);
+
+  // Notfall/frisches Pairing: Netzwerkspeicher loeschen, damit ein neuer
+  // Koordinator oder ein verlorenes Netz wieder greift.
+  bool freshPair = prefs.getBool("zbreset", false);
+  if (freshPair) {
+    Serial.println(F("Zigbee: Netzwerkspeicher wird geloescht (frisches Pairing)"));
+    prefs.putBool("zbreset", false);
+    prefs.putBool("zbjoined", false);
+    prefs.putUChar("zbretry", 0);
+  }
+
   g_zbJoinedBefore = prefs.getBool("zbjoined", false);
   g_zbRetry = prefs.getUChar("zbretry", 0);
   g_zbDeadline = millis() + (g_zbJoinedBefore ? ZB_FALLBACK_JOINED_MS : ZB_FALLBACK_MS);
   g_zbCmdAt = millis();
   g_zbBeginTried = true;
 
-  if (Zigbee.begin()) {
+  if (Zigbee.begin(ZIGBEE_END_DEVICE, freshPair)) {
     Serial.println(F("Zigbee gestartet"));
   } else {
     Serial.println(F("Zigbee: kein Join (Netz offen?) - Fallback laeuft"));
@@ -487,6 +498,7 @@ button{width:100%;padding:13px;border-radius:10px;border:1px solid #ff4d6d55;bac
 button:active{background:#2a1620}
 button.on{border-color:#2ecc7155;background:#0f1a13;color:#2ecc71}
 button.zb{grid-column:1/-1;border-color:#a78bfa55;background:#14101f;color:#a78bfa}
+button.zb2{grid-column:1/-1;border-color:#ffb86b55;background:#1a130a;color:#ffb86b}
 .hint{font-size:11px;color:#54718c;letter-spacing:.4px;line-height:1.5}
 @media(max-width:720px){
   .rig{grid-template-columns:1fr;gap:10px}
@@ -555,10 +567,11 @@ button.zb{grid-column:1/-1;border-color:#a78bfa55;background:#14101f;color:#a78b
     <button id="auto">AUTO: AUS</button>
     <button id="stop">ALLES STOP</button>
     <button class="zb" id="zb">ZIGBEE-MODUS</button>
+<button class="zb2" id="zb2">ZIGBEE NEU KOPPELN</button>
   </div>
   <div class="hint">Linie zeigt, welcher Regler welches Gelenk bewegt. 0 = Stop, negativ = links, positiv = rechts.<br>
   <b>Basis und Gelenke fahren nur, solange du den Regler haeltst</b> — loslassen stoppt sofort. Der Greifer bleibt stehen.<br>
-  Wechsel ins Zigbee-Netz: WLAN-UI geht aus, zurueck ueber Datenpunkt <b>wlan</b> = 1.</div>
+  Wechsel ins Zigbee-Netz: WLAN-UI geht aus, zurueck ueber Datenpunkt <b>wlan</b> = 1.<br><b>ZIGBEE NEU KOPPELN</b> loescht den Netzwerkspeicher (neuer Koordinator / verlorenes Netz).</div>
 </div>
 <script>
 const el=id=>document.getElementById(id);
@@ -633,6 +646,11 @@ const toggleAuto=v=>{
 };
 el('auto').onclick=()=>toggleAuto(!auto);
 el('stop').onclick=()=>{if(auto)toggleAuto(false);['base','j1','j2'].forEach(id=>el(id).value=0);upd();send();};
+el('zb2').onclick=()=>{
+  if(confirm('Zigbee NEU koppeln?\nDer gespeicherte Netzwerkzustand wird geloescht.\nDanach im Koordinator Permit Join oeffnen und den Arm neu suchen.')){
+    fetch('/mode?zb=1&fresh=1').then(()=>{document.body.innerHTML='<h1 style="padding:30px;color:#ffb86b">Frisches Zigbee-Pairing startet ...</h1>';}).catch(()=>{});
+  }
+};
 el('zb').onclick=()=>{
   if(confirm('In den Zigbee-Modus wechseln?\nDas WLAN-Interface ist danach aus.\nZurueck ueber den Datenpunkt wlan = 1.')){
     fetch('/mode?zb=1').then(()=>{document.body.innerHTML='<h1 style="padding:30px;color:#a78bfa">Zigbee-Modus startet ...</h1>';}).catch(()=>{});
@@ -934,6 +952,10 @@ void setupWifi() {
   server.on("/mode", []() {
     if (server.arg("zb").toInt() != 0) {
       stopMotors();
+      if (server.arg("fresh").toInt() != 0) {
+        prefs.putBool("zbreset", true);
+        addLog("Zigbee: frisches Pairing angefordert");
+      }
       prefs.putUChar("mode", MODE_ZIGBEE);
       server.send(200, "text/plain", "Wechsel in Zigbee-Modus, Neustart...");
       delay(400);
