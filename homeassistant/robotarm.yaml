@@ -1,0 +1,135 @@
+# ============================================================
+# Home Assistant — Paket für den L One Robotic Arm 2.0
+#
+# Weg: HA -> iobroker.robotarm (Port 8095) -> Zigbee-Datenpunkte -> Arm.
+# Damit funktioniert es auch, wenn HA selbst KEIN Zigbee hat.
+#
+# Einbinden (configuration.yaml):
+#   homeassistant:
+#     packages:
+#       robotarm: !include packages/robotarm.yaml
+#
+# Datei nach /config/packages/robotarm.yaml kopieren und die IP unten
+# anpassen (ioBroker-Host, Adapter-Port 8095).
+# ============================================================
+
+rest:
+  - resource: "http://192.168.178.24:8095/state"
+    scan_interval: 5
+    sensor:
+      - name: "Robot Arm"
+        unique_id: robotarm_status
+        value_template: "{{ value_json.ver }}"
+        json_attributes:
+          - base
+          - j1
+          - j2
+          - grip
+          - grip_ist
+          - auto
+
+rest_command:
+  robotarm_base:
+    url: "http://192.168.178.24:8095/api?base={{ value }}"
+  robotarm_j1:
+    url: "http://192.168.178.24:8095/api?j1={{ value }}"
+  robotarm_j2:
+    url: "http://192.168.178.24:8095/api?j2={{ value }}"
+  robotarm_grip:
+    url: "http://192.168.178.24:8095/api?auto=0&grip={{ value }}"
+  robotarm_auto:
+    url: "http://192.168.178.24:8095/api?auto={{ value }}"
+  robotarm_stop:
+    url: "http://192.168.178.24:8095/api?auto=0&base=0&j1=0&j2=0"
+  robotarm_wlan:
+    url: "http://192.168.178.24:8095/mode?wlan=1"
+
+script:
+  robotarm_base_links:
+    alias: "Arm: Basis links"
+    icon: mdi:rotate-left
+    sequence:
+      - service: rest_command.robotarm_base
+        data: { value: -40 }
+      - delay: "00:00:02"
+      - service: rest_command.robotarm_base
+        data: { value: 0 }
+  robotarm_base_rechts:
+    alias: "Arm: Basis rechts"
+    icon: mdi:rotate-right
+    sequence:
+      - service: rest_command.robotarm_base
+        data: { value: 40 }
+      - delay: "00:00:02"
+      - service: rest_command.robotarm_base
+        data: { value: 0 }
+  robotarm_j1_links:
+    alias: "Arm: Gelenk 1 links"
+    icon: mdi:arrow-left-bold
+    sequence:
+      - service: rest_command.robotarm_j1
+        data: { value: -50 }
+      - delay: "00:00:02"
+      - service: rest_command.robotarm_j1
+        data: { value: 0 }
+  robotarm_j1_rechts:
+    alias: "Arm: Gelenk 1 rechts"
+    icon: mdi:arrow-right-bold
+    sequence:
+      - service: rest_command.robotarm_j1
+        data: { value: 50 }
+      - delay: "00:00:02"
+      - service: rest_command.robotarm_j1
+        data: { value: 0 }
+  robotarm_j2_links:
+    alias: "Arm: Gelenk 2 links"
+    icon: mdi:arrow-left-bold
+    sequence:
+      - service: rest_command.robotarm_j2
+        data: { value: -50 }
+      - delay: "00:00:02"
+      - service: rest_command.robotarm_j2
+        data: { value: 0 }
+  robotarm_j2_rechts:
+    alias: "Arm: Gelenk 2 rechts"
+    icon: mdi:arrow-right-bold
+    sequence:
+      - service: rest_command.robotarm_j2
+        data: { value: 50 }
+      - delay: "00:00:02"
+      - service: rest_command.robotarm_j2
+        data: { value: 0 }
+  robotarm_greifer_auf:
+    alias: "Arm: Greifer öffnen"
+    icon: mdi:hand-back-right
+    sequence:
+      - service: rest_command.robotarm_grip
+        data: { value: 170 }
+  robotarm_greifer_zu:
+    alias: "Arm: Greifer schließen"
+    icon: mdi:hand-back-right-off
+    sequence:
+      - service: rest_command.robotarm_grip
+        data: { value: 20 }
+  robotarm_auto_an:
+    alias: "Arm: AUTO an"
+    icon: mdi:robot
+    sequence:
+      - service: rest_command.robotarm_auto
+        data: { value: 1 }
+  robotarm_auto_aus:
+    alias: "Arm: AUTO aus"
+    icon: mdi:robot-off
+    sequence:
+      - service: rest_command.robotarm_auto
+        data: { value: 0 }
+  robotarm_stop:
+    alias: "Arm: Stop"
+    icon: mdi:stop
+    sequence:
+      - service: rest_command.robotarm_stop
+  robotarm_wlan:
+    alias: "Arm: in den WLAN-Modus"
+    icon: mdi:wifi
+    sequence:
+      - service: rest_command.robotarm_wlan

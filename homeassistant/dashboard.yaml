@@ -1,0 +1,86 @@
+# ============================================================
+# Home Assistant — Lovelace-Ansicht für den Roboterarm
+# Einstellungen -> Dashboards -> Neues Dashboard -> Rohkonfiguration
+# (oder als Karte in eine bestehende Ansicht einfügen)
+# ============================================================
+title: Roboterarm
+path: robotarm
+icon: mdi:robot
+cards:
+  - type: entities
+    title: Status
+    entities:
+      - entity: sensor.robot_arm
+        name: Modus/Version
+      - type: attribute
+        entity: sensor.robot_arm
+        attribute: grip_ist
+        name: Greifer (Ist)
+        suffix: "°"
+      - type: attribute
+        entity: sensor.robot_arm
+        attribute: auto
+        name: AUTO
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: button
+        name: Basis links
+        icon: mdi:rotate-left
+        tap_action:
+          action: call-service
+          service: script.robotarm_base_links
+      - type: button
+        name: Basis rechts
+        icon: mdi:rotate-right
+        tap_action:
+          action: call-service
+          service: script.robotarm_base_rechts
+      - type: button
+        name: Gelenk 1 links
+        icon: mdi:arrow-left-bold
+        tap_action:
+          action: call-service
+          service: script.robotarm_j1_links
+      - type: button
+        name: Gelenk 1 rechts
+        icon: mdi:arrow-right-bold
+        tap_action:
+          action: call-service
+          service: script.robotarm_j1_rechts
+      - type: button
+        name: Gelenk 2 links
+        icon: mdi:arrow-left-bold
+        tap_action:
+          action: call-service
+          service: script.robotarm_j2_links
+      - type: button
+        name: Gelenk 2 rechts
+        icon: mdi:arrow-right-bold
+        tap_action:
+          action: call-service
+          service: script.robotarm_j2_rechts
+      - type: button
+        name: Greifer auf
+        icon: mdi:hand-back-right
+        tap_action:
+          action: call-service
+          service: script.robotarm_greifer_auf
+      - type: button
+        name: Greifer zu
+        icon: mdi:hand-back-right-off
+        tap_action:
+          action: call-service
+          service: script.robotarm_greifer_zu
+  - type: entities
+    title: Automatik
+    entities:
+      - entity: script.robotarm_auto_an
+        name: AUTO an
+      - entity: script.robotarm_auto_aus
+        name: AUTO aus
+      - entity: script.robotarm_stop
+        name: Alles stoppen
+      - entity: script.robotarm_wlan
+        name: Zurück ins WLAN

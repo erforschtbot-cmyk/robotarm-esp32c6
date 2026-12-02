@@ -500,6 +500,69 @@ Aufruf aus einer Automation: `action: rest_command.robotarm_grip` mit
 
 ---
 
+### 6.5 Home Assistant im Zigbee-Modus (auch ohne Zigbee in HA)
+
+Hat Home Assistant **kein eigenes Zigbee**, kommt es im Zigbee-Modus nicht
+direkt an den Arm. Der Weg führt dann über den ioBroker-Adapter (Abschnitt 8):
+
+```
+Home Assistant ──HTTP──► iobroker.robotarm :8095 ──► zigbee.0.<ieee>.* ──► Arm
+```
+
+Fertige Vorlagen liegen im Repo:
+
+| Datei | Inhalt |
+|---|---|
+| `homeassistant/robotarm.yaml` | Paket: REST-Sensor, `rest_command`s, fertige Skripte |
+| `homeassistant/dashboard.yaml` | Lovelace-Ansicht mit Tasten für alle Achsen |
+
+**Einbauen:**
+
+1. `robotarm.yaml` nach `/config/packages/robotarm.yaml` kopieren
+2. In `configuration.yaml`:
+   ```yaml
+   homeassistant:
+     packages:
+       robotarm: !include packages/robotarm.yaml
+   ```
+3. IP im Paket prüfen (Standard: `http://192.168.178.24:8095`)
+4. Home Assistant neu starten
+
+Danach existieren:
+
+- `sensor.robot_arm` mit den Attributen `base`, `j1`, `j2`, `grip`, `grip_ist`, `auto`
+- Skripte `script.robotarm_base_links`, `…_base_rechts`, `…_j1_links`,
+  `…_j1_rechts`, `…_j2_links`, `…_j2_rechts`, `…_greifer_auf`,
+  `…_greifer_zu`, `…_auto_an`, `…_auto_aus`, `…_stop`, `…_wlan`
+
+Die Tasten fahren **2 Sekunden** und stellen dann auf 0 — im Zigbee-Modus
+greift zusätzlich der 8-s-Timeout der Firmware.
+
+**Dashboard:** `dashboard.yaml` als neues Dashboard (Rohkonfiguration)
+einfügen oder die Karten in eine bestehende Ansicht übernehmen. Die Tasten
+rufen die Skripte auf, oben steht der Status mit Ist-Winkel und AUTO-Zustand.
+
+**Beispiel-Automation** (Bewegungsmelder → Arm grüßt):
+
+```yaml
+automation:
+  - alias: "Arm grüßt bei Bewegung"
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.flur_bewegung
+        to: "on"
+    action:
+      - service: script.robotarm_greifer_auf
+      - delay: "00:00:01"
+      - service: script.robotarm_greifer_zu
+```
+
+**Wichtig:** Das Paket funktioniert nur, solange der Arm im **Zigbee-Modus**
+ist und der Adapter läuft. Im WLAN-Modus sind die Zigbee-Datenpunkte alt —
+dann entweder direkt gegen das Gerät arbeiten (Abschnitt 6.3) oder den Arm
+zurückholen. Mit eigenem Zigbee in HA (ZHA) wäre ein Quirk nötig; der ist
+nicht enthalten.
+
 ## 7. Bekannte Fallstricke
 
 1. **LEDC kann nur 14 Bit.** `ledcAttach(pin, 50, 16)` schlägt auf
@@ -595,6 +658,8 @@ Istwert ist im Stand immer 0.
 | `partitions.csv` | 4-MB-Tabelle: 2 App-Slots (OTA) + `zb_storage` für Zigbee |
 | `iobroker/robotarm-converter.js` | externer Konverter für ioBroker.zigbee |
 | `z2m/robotarm.js` | externer Konverter für Zigbee2MQTT |
+| `homeassistant/robotarm.yaml` | HA-Paket: REST-Sensor, Kommandos, Skripte |
+| `homeassistant/dashboard.yaml` | HA-Lovelace-Ansicht |
 | `secrets.h.example` | Vorlage für WLAN-/OTA-Zugang |
 | `firmware/robotarm-v5.0.0-merged.bin` | fertige Firmware zum Flashen (ohne Zugangsdaten) |
 | `docs/ui.png` | Screenshot der Web-UI |
