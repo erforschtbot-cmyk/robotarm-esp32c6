@@ -116,7 +116,7 @@ Bootloader, Partitionstabelle, App). Sie enthält **keine** Zugangsdaten —
 WLAN wird beim ersten Start eingerichtet.
 
 ```bash
-esptool --chip esp32c6 --port /dev/ttyUSB0 write-flash 0x0 robotarm-v5.0.0-merged.bin
+esptool --chip esp32c6 --port /dev/ttyUSB0 write-flash 0x0 robotarm-v5.2.0-merged.bin
 ```
 
 Unter Windows geht auch der *ESP32 Flash Download Tool* (Adresse `0x0`) oder
@@ -205,10 +205,11 @@ Erfolg **nur** ueber die Versionskonstante in `/state` pruefen — die
 | `/` | Web-UI mit Slidern (Base, Gelenk 1/2, Greifer, AUTO-Schalter) |
 | `/api?base=..&j1=..&j2=..&grip=..` | direkte Ansteuerung |
 | `/api?auto=1` / `auto=0` | AUTO-Modus ein/aus |
-| `/state` | JSON: Positionen, `ver`, `boots`, `rst` (Reset-Grund) |
+| `/state` | JSON: Positionen, `ver`, `host`, `boots`, `rst` (Reset-Grund) |
 | `/log` | Ringpuffer der letzten 24 API-Aufrufe |
 | `/update` | Firmware-Upload per Browser |
 | `/mode?zb=1` | wechselt in den Zigbee-Modus (Reboot) |
+| `/mode?zb=1&fresh=1` | wie oben, löscht vorher den Zigbee-Netzwerkspeicher (frisches Pairing) |
 | `/forget?wifi=1` | loescht WLAN-Zugang, Neustart in den Setup-AP |
 
 Werte: Base/Gelenk 1/2 **−100…100** (Prozent, Vorzeichen = Richtung),
@@ -260,7 +261,7 @@ ohne ihn erscheint das Gerät als *unsupported*.
 
 - ioBroker mit `zigbee`-Adapter **≥ 3.5** (getestet mit 3.5.5) und laufendem
   Koordinator (EZSP, ConBee, zStack — jeder Standard-Koordinator geht)
-- Firmware mit `ZigbeeMode=ed` gebaut (Abschnitt 3.3), Partitionstabelle
+- Firmware mit `ZigbeeMode=ed` gebaut (Abschnitt 3.4), Partitionstabelle
   `custom` mit `zb_storage` (per USB geflasht)
 - Der Konverter muss geladen sein, **bevor** das Gerät joint
 
@@ -391,7 +392,7 @@ immer selbst auf `0` zurückstellen. Für den Greifer reicht ein einzelner
 **WLAN-Modus:**
 
 - Reconnect alle 15 s, unbegrenzt. Nach 90 s ohne Verbindung kommt zusätzlich
-  der Notfall-AP `RobotArm` (Passwort `12345678`) dazu, während die STA-
+  der Notfall-AP `RobotArm-Setup` (Passwort `12345678`) dazu, während die STA-
   Verbindung weiter sucht. Kommt das WLAN zurück, schaltet der AP ab.
 - Läuft gerade eine Fahrt, stoppen Basis und Gelenke nach **30 s** ohne
   Verbindung (seit v4.0.1). Im Notfall-AP und im AUTO-Modus greift das nicht.
@@ -411,19 +412,21 @@ immer selbst auf `0` zurückstellen. Für den Greifer reicht ein einzelner
   Stromblinzeln nicht im WLAN, nur weil der Koordinator kurz weg war.
 - Ein späterer, kurzer Ausfall führt **nicht** zum Moduswechsel (seit v4.0.1).
 
-In keinem Fall wird der Arm „von selbst" neu gestartet oder verliert seine
-Position: AUTO-Zustand und Greiferwinkel stehen im NVS.
+Der Arm verliert dabei nie seine Einstellungen: AUTO-Zustand, Greiferwinkel
+und WLAN-Zugang stehen im NVS. Ein Neustart passiert nur im beschriebenen
+Notfallpfad (Moduswechsel/Retry), nie im laufenden Betrieb.
 
 ---
 
-## 6. Steuerung aus ioBroker / Home Assistant (WLAN-Modus)
+## 6. Steuerung aus ioBroker / Home Assistant
 
 Im WLAN-Modus ist alles über einfache HTTP-GET-Aufrufe erreichbar — kein
 MQTT, kein Plugin nötig. Das ist der Weg für ioBroker, Home Assistant,
 Node-RED oder ein Shell-Skript.
 
 Basis-URL: `http://robotarm.local:8088` (oder die aktuelle IP; bei
-DHCP-Wechseln hilft eine Reservierung im Router).
+DHCP-Wechseln hilft eine Reservierung im Router). Bei mehreren Armen den
+jeweiligen Gerätenamen nehmen, z. B. `http://robotarm2.local:8088`.
 
 ### 6.1 Die drei Aufrufe, die man wirklich braucht
 
@@ -626,6 +629,9 @@ nicht enthalten.
 9. **`CONFIG_ZB_ENABLED` ist bei ESP32-C6 auch ohne Zigbee-Modus definiert.**
    Für Guards im Code `ZIGBEE_MODE_ED`/`ZIGBEE_MODE_ZCZR` prüfen, sonst
    entstehen Linker-Fehler auf die ZBOSS-Symbole.
+10. **Nach dem Flashen kein WLAN?** Das Gerät öffnet `RobotArm-Setup`
+    (Passwort `12345678`, Seite `http://192.168.4.1`). Dort WLAN und
+    Gerätename eintragen. Zum Ändern später `…/forget?wifi=1`.
 
 ---
 
@@ -728,7 +734,7 @@ Istwert ist im Stand immer 0.
 | `homeassistant/robotarm.yaml` | HA-Paket: REST-Sensor, Kommandos, Skripte |
 | `homeassistant/dashboard.yaml` | HA-Lovelace-Ansicht |
 | `secrets.h.example` | Vorlage für WLAN-/OTA-Zugang |
-| `firmware/robotarm-v5.2.0-merged.bin` | fertige Firmware zum Flashen (ohne Zugangsdaten) |
+| `firmware/robotarm-v5.2.0-merged.bin` | fertige Firmware zum Flashen (ohne Zugangsdaten); ältere Versionen liegen daneben |
 | `docs/ui.png` | Screenshot der Web-UI |
 | `docs/adapter-ui.png` | Screenshot der Adapter-Oberfläche |
 | `iobroker-adapter/` | ioBroker-Adapter (UI auf konfigurierbaren Datenpunkten) |
