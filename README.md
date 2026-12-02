@@ -547,74 +547,72 @@ Abschnitt 6.5.
 
 ---
 
-### 6.5 Home Assistant im Zigbee-Modus (auch ohne Zigbee in HA)
+### 6.5 Home Assistant: direkt über Zigbee2MQTT
 
-Hat Home Assistant **kein eigenes Zigbee**, kommt es im Zigbee-Modus nicht
-direkt an den Arm. Der Weg führt dann über den ioBroker-Adapter (Abschnitt 8):
+Für Haushalte **ohne ioBroker** ist Zigbee2MQTT der Weg. Der Arm wird direkt
+an den eigenen Koordinator gekoppelt; MQTT Discovery erzeugt die Entitäten.
 
+> **Warum nicht ZHA?** Der Arm nutzt die ZCL-Cluster *Analog Input/Output*
+> (0x000C/0x000D). ZHA hat dafür keine generische Number-Plattform — ein
+> Quirk würde das Gerät erkennen, aber keine Entitäten erzeugen. Mit Z2M
+> funktioniert es über den externen Konverter.
+
+**Konverter einspielen** (Datei: `z2m/robotarm.mjs`):
+
+```bash
+cp z2m/robotarm.mjs <z2m-data>/external_converters/
 ```
-Home Assistant ──HTTP──► iobroker.robotarm :8095 ──► zigbee.0.<ieee>.* ──► Arm
-```
-
-Fertige Vorlagen liegen im Repo:
-
-| Datei | Inhalt |
-|---|---|
-| `homeassistant/robotarm.yaml` | Paket: REST-Sensor, `rest_command`s, fertige Skripte |
-| `homeassistant/dashboard.yaml` | Lovelace-Ansicht mit Tasten für alle Achsen |
-
-**Einbauen:**
-
-1. `robotarm.yaml` in den Paketordner kopieren — bei einer Installation mit
-   `homeassistant: packages: !include_dir_named room` ist das
-   `/config/room/robotarm.yaml`, sonst `/config/packages/robotarm.yaml` mit
-   passendem Include in `configuration.yaml`:
-   ```yaml
-   homeassistant:
-     packages:
-       robotarm: !include packages/robotarm.yaml
-   ```
-2. IP im Paket prüfen (Standard: `http://192.168.178.24:8095`)
-3. Konfiguration prüfen und Home Assistant neu starten:
-   ```bash
-   docker exec homeassistant python -m homeassistant --script check_config -c /config
-   docker restart homeassistant
-   ```
-
-Danach existieren:
-
-- `sensor.robot_arm` mit den Attributen `base`, `j1`, `j2`, `grip`, `grip_ist`, `auto`
-- Skripte `script.robotarm_base_links`, `…_base_rechts`, `…_j1_links`,
-  `…_j1_rechts`, `…_j2_links`, `…_j2_rechts`, `…_greifer_auf`,
-  `…_greifer_zu`, `…_auto_an`, `…_auto_aus`, `…_stop`, `…_wlan`
-
-Die Tasten fahren **2 Sekunden** und stellen dann auf 0 — im Zigbee-Modus
-greift zusätzlich der 8-s-Timeout der Firmware.
-
-**Dashboard:** `dashboard.yaml` als neues Dashboard (Rohkonfiguration)
-einfügen oder die Karten in eine bestehende Ansicht übernehmen. Die Tasten
-rufen die Skripte auf, oben steht der Status mit Ist-Winkel und AUTO-Zustand.
-
-**Beispiel-Automation** (Bewegungsmelder → Arm grüßt):
 
 ```yaml
-automation:
-  - alias: "Arm grüßt bei Bewegung"
-    trigger:
-      - platform: state
-        entity_id: binary_sensor.flur_bewegung
-        to: "on"
-    action:
-      - service: script.robotarm_greifer_auf
-      - delay: "00:00:01"
-      - service: script.robotarm_greifer_zu
+# configuration.yaml von Zigbee2MQTT
+external_converters:
+  - robotarm.mjs
 ```
 
-**Wichtig:** Das Paket funktioniert nur, solange der Arm im **Zigbee-Modus**
-ist und der Adapter läuft. Im WLAN-Modus sind die Zigbee-Datenpunkte alt —
-dann entweder direkt gegen das Gerät arbeiten (Abschnitt 6.3) oder den Arm
-zurückholen. Mit eigenem Zigbee in HA (ZHA) wäre ein Quirk nötig; der ist
-nicht enthalten.
+Bei `.js`-Dateien zusätzlich `advanced.enable_external_js: true`; `.mjs` läuft
+direkt. Nach dem Neustart steht im Log:
+`Loaded external converter 'robotarm.mjs'.`
+
+**Koppeln:** In Z2M *Permit Join (All)* öffnen, am Arm **ZIGBEE-MODUS**
+drücken (war er vorher in einem anderen Netz: **ZIGBEE NEU KOPPELN**).
+Interview abwarten — das Gerät heißt `LOneArm_erforscht`.
+
+**Entitäten in Home Assistant** (per MQTT Discovery):
+
+| Entität | Bedeutung |
+|---|---|
+| `number.…_base`, `…_j1`, `…_j2` | Geschwindigkeit −100…100 |
+| `number.…_grip` | Greiferwinkel 0…180° |
+| `number.…_auto` | Automatik 0/1 |
+| `number.…_wlan` | 1 = zurück ins WLAN |
+| `sensor.…_base_ist`, `…_j1_ist`, `…_j2_ist`, `…_grip_ist` | Rückmeldung |
+
+Beispiel: Greifer auf 140°, Basis 3 s nach links:
+
+```yaml
+action:
+  - service: number.set_value
+    target: { entity_id: number.0xe8f60afffefd3000_grip }
+    data: { value: 140 }
+  - service: number.set_value
+    target: { entity_id: number.0xe8f60afffefd3000_base }
+    data: { value: -40 }
+  - delay: "00:00:03"
+  - service: number.set_value
+    target: { entity_id: number.0xe8f60afffefd3000_base }
+    data: { value: 0 }
+```
+
+Getestet mit Zigbee2MQTT 2.12.1 und Home Assistant 2026.11.1 (EZSP v8):
+Koppeln, Konverter, Entitäten und `grip = 140` → `grip_ist = 140` laufen.
+
+### 6.6 Optional: über ioBroker (wenn schon vorhanden)
+
+Wer ioBroker ohnehin betreibt, kann HA über den Adapter anbinden, statt einen
+zweiten Koordinator zu nutzen. Dafür liegen `homeassistant/robotarm.yaml`
+(REST-Sensor, Kommandos, Skripte) und `homeassistant/dashboard.yaml` im Repo.
+Voraussetzung: der ioBroker-Adapter läuft (Abschnitt 8) und der Arm ist im
+Zigbee-Modus **dieses** ioBroker-Netzes.
 
 ## 7. Bekannte Fallstricke
 
@@ -744,7 +742,7 @@ Istwert ist im Stand immer 0.
 | `robotarm.ino` | komplette Firmware (Web-UI, API, AUTO, OTA, Zigbee) |
 | `partitions.csv` | 4-MB-Tabelle: 2 App-Slots (OTA) + `zb_storage` für Zigbee |
 | `iobroker/robotarm-converter.js` | externer Konverter für ioBroker.zigbee |
-| `z2m/robotarm.js` | externer Konverter für Zigbee2MQTT |
+| `z2m/robotarm.mjs` | externer Konverter für Zigbee2MQTT (getestet) |
 | `homeassistant/robotarm.yaml` | HA-Paket: REST-Sensor, Kommandos, Skripte |
 | `homeassistant/dashboard.yaml` | HA-Lovelace-Ansicht |
 | `secrets.h.example` | Vorlage für WLAN-/OTA-Zugang |
