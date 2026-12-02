@@ -1,11 +1,11 @@
 {
   "common": {
     "name": "robotarm",
-    "version": "0.1.1",
+    "version": "0.2.0",
     "news": {
-      "0.1.1": {
-        "en": "Only changed axes are sent; UI shows its version and reloads after an update",
-        "de": "Nur geaenderte Achsen werden gesendet; UI zeigt ihre Version und laedt nach einem Update neu"
+      "0.2.0": {
+        "en": "Only one base path is needed; sub-paths are derived",
+        "de": "Nur noch ein Basis-Pfad noetig; Unter-Datenpunkte werden abgeleitet"
       }
     },
     "title": "Roboterarm",
@@ -36,16 +36,7 @@
   },
   "native": {
     "port": 8095,
-    "base": "",
-    "j1": "",
-    "j2": "",
-    "grip": "",
-    "auto": "",
-    "wlan": "",
-    "baseIst": "",
-    "j1Ist": "",
-    "j2Ist": "",
-    "gripIst": ""
+    "basePath": ""
   },
   "objects": [],
   "instanceObjects": []

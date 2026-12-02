@@ -13,19 +13,15 @@ Browser ──► iobroker.robotarm (Port 8095) ──► zigbee.0.<ieee>.base /
 
 1. Ordner `iobroker.robotarm` nach `/opt/iobroker/node_modules/` kopieren
 2. Instanz anlegen: `iobroker add robotarm`
-3. In den Instanz-Einstellungen die Datenpunkte eintragen
+3. In den Instanz-Einstellungen **nur den Basis-Pfad** eintragen
 
-Beispiel für die Zigbee-Variante (IEEE aus dem zigbee-Adapter):
+Der Basis-Pfad ist der Geräte-Knoten aus dem Zigbee-Adapter, z. B.
+`zigbee.0.e8f60afffefd3000`. Die Unter-Datenpunkte sind fest und werden
+automatisch angehängt:
 
-| Feld | Beispiel |
-|---|---|
-| Basis | `zigbee.0.e8f60afffefd3000.base` |
-| Gelenk 1 | `zigbee.0.e8f60afffefd3000.j1` |
-| Gelenk 2 | `zigbee.0.e8f60afffefd3000.j2` |
-| Greifer | `zigbee.0.e8f60afffefd3000.grip` |
-| AUTO | `zigbee.0.e8f60afffefd3000.auto` |
-| WLAN | `zigbee.0.e8f60afffefd3000.wlan` |
-| Ist-Werte (optional) | `...base_ist`, `...j1_ist`, `...j2_ist`, `...grip_ist` |
+```
+base  j1  j2  grip  auto  wlan  base_ist  j1_ist  j2_ist  grip_ist
+```
 
 Die Oberfläche läuft danach unter `http://<iobroker-host>:8095/`.
 

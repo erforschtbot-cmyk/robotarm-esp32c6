@@ -1,6 +1,6 @@
 {
   "name": "iobroker.robotarm",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Web-Oberflaeche fuer den L One Roboterarm, gesteuert ueber frei waehlbare ioBroker-Datenpunkte (z. B. zigbee.0.<ieee>.base)",
   "main": "main.js",
   "scripts": {

@@ -16,7 +16,9 @@ const path = require('path');
 const VERSION = require('./package.json').version;
 
 const KEYS = ['base', 'j1', 'j2', 'grip', 'auto', 'wlan'];
-const IST_KEYS = { baseIst: 'base_ist', j1Ist: 'j1_ist', j2Ist: 'j2_ist', gripIst: 'grip_ist' };
+const IST = ['base_ist', 'j1_ist', 'j2_ist', 'grip_ist'];
+// Alte Einzel-Felder (vor 0.2.0) als Rueckfall
+const LEGACY_IST = { base_ist: 'baseIst', j1_ist: 'j1Ist', j2_ist: 'j2Ist', grip_ist: 'gripIst' };
 const LIMITS = {
     base: [-100, 100],
     j1: [-100, 100],
@@ -47,10 +49,15 @@ class RobotArm extends utils.Adapter {
             return;
         }
 
-        for (const key of KEYS) {
-            const id = String(this.config[key] || '').trim();
+        // Ein Pfad genuegt: die Unter-Datenpunkte sind bei jeder Firmware gleich.
+        //   zigbee.0.e8f60afffefd3000  ->  .base .j1 .j2 .grip .auto .wlan .base_ist ...
+        const basePath = String(this.config.basePath || '').trim().replace(/[.\s]+$/, '');
+
+        for (const key of [...KEYS, ...IST]) {
+            const legacy = String(this.config[key] || this.config[LEGACY_IST[key]] || '').trim();
+            const id = basePath ? `${basePath}.${key}` : legacy;
             if (!id) {
-                this.log.warn(`Kein Datenpunkt fuer "${key}" konfiguriert`);
+                if (KEYS.includes(key)) this.log.warn(`Kein Pfad fuer "${key}" konfiguriert`);
                 continue;
             }
             this.dp[key] = id;
@@ -58,25 +65,12 @@ class RobotArm extends utils.Adapter {
                 const st = await this.getForeignStateAsync(id);
                 if (st) {
                     this.cache[key] = st.val;
-                } else {
-                    this.log.warn(`Datenpunkt ${id} existiert noch nicht (${key})`);
+                } else if (KEYS.includes(key)) {
+                    this.log.warn(`Datenpunkt ${id} existiert noch nicht`);
                 }
                 await this.subscribeForeignStatesAsync(id);
             } catch (e) {
                 this.log.warn(`Datenpunkt ${key} (${id}) nicht lesbar: ${e.message}`);
-            }
-        }
-
-        for (const [cfg, suffix] of Object.entries(IST_KEYS)) {
-            const id = String(this.config[cfg] || '').trim();
-            if (!id) continue;
-            this.dp[suffix] = id;
-            try {
-                const st = await this.getForeignStateAsync(id);
-                if (st) this.cache[suffix] = st.val;
-                await this.subscribeForeignStatesAsync(id);
-            } catch (e) {
-                this.log.debug(`${suffix}: ${e.message}`);
             }
         }
 
@@ -139,7 +133,7 @@ class RobotArm extends utils.Adapter {
                 grip: Number.isFinite(gripIst) ? Math.round(gripIst) : (Number(this.cache.grip) || 0),
                 auto: Number(this.cache.auto) ? 1 : 0,
             };
-            for (const suffix of Object.values(IST_KEYS)) {
+            for (const suffix of IST) {
                 if (this.dp[suffix]) out[suffix] = Number(this.cache[suffix]) || 0;
             }
             this.sendJson(res, out);

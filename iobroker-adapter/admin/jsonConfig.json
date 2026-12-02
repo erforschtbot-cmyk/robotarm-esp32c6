@@ -16,30 +16,27 @@
         },
         "hint": {
           "type": "staticText",
-          "text": "Die Oberflaeche laeuft unter http://&lt;iobroker-host&gt;:PORT/ und schreibt ausschliesslich auf die hier eingetragenen Datenpunkte.",
+          "text": "Die Oberflaeche laeuft unter http://&lt;iobroker-host&gt;:PORT/ und schreibt auf die Datenpunkte, die sich aus dem Basis-Pfad ergeben.",
           "sm": 12
         }
       }
     },
-    "states": {
+    "binding": {
       "type": "panel",
-      "label": "Datenpunkte",
+      "label": "Anbindung",
       "items": {
-        "info": {
-          "type": "staticText",
-          "text": "Vollstaendige IDs eintragen, z. B. zigbee.0.e8f60afffefd3000.base. Leere Felder werden nicht bedient.",
-          "sm": 12
+        "basePath": {
+          "type": "text",
+          "label": "Basis-Pfad des Roboterarms",
+          "placeholder": "zigbee.0.e8f60afffefd3000",
+          "sm": 12,
+          "md": 8
         },
-        "base": { "type": "text", "label": "Basis - Geschwindigkeit (-100..100)", "sm": 12, "md": 6 },
-        "j1": { "type": "text", "label": "Gelenk 1 - Geschwindigkeit (-100..100)", "sm": 12, "md": 6 },
-        "j2": { "type": "text", "label": "Gelenk 2 - Geschwindigkeit (-100..100)", "sm": 12, "md": 6 },
-        "grip": { "type": "text", "label": "Greifer - Winkel (0..180)", "sm": 12, "md": 6 },
-        "auto": { "type": "text", "label": "AUTO-Modus (0/1)", "sm": 12, "md": 6 },
-        "wlan": { "type": "text", "label": "WLAN-Modus erzwingen (0/1)", "sm": 12, "md": 6 },
-        "baseIst": { "type": "text", "label": "Basis Ist (optional)", "sm": 12, "md": 6 },
-        "j1Ist": { "type": "text", "label": "Gelenk 1 Ist (optional)", "sm": 12, "md": 6 },
-        "j2Ist": { "type": "text", "label": "Gelenk 2 Ist (optional)", "sm": 12, "md": 6 },
-        "gripIst": { "type": "text", "label": "Greifer Ist (optional)", "sm": 12, "md": 6 }
+        "hint2": {
+          "type": "staticText",
+          "text": "Nur den Geraete-Pfad eintragen — die Unter-Datenpunkte sind bei jeder Firmware gleich und werden automatisch angebunden: base, j1, j2, grip, auto, wlan sowie base_ist, j1_ist, j2_ist, grip_ist. Beispiel: <b>zigbee.0.e8f60afffefd3000</b>",
+          "sm": 12
+        }
       }
     }
   }

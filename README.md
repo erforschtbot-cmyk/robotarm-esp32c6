@@ -627,18 +627,25 @@ Instanz-Einstellungen änderbar).
 ### 8.2 Datenpunkte in den Einstellungen
 
 Die Instanz-Einstellungen haben zwei Reiter: *Allgemein* (Port) und
-*Datenpunkte*. Dort trägst du die vollen IDs ein — leere Felder werden
-einfach nicht bedient.
+*Anbindung*. Dort trägst du **nur den Geräte-Pfad** ein — die
+Unter-Datenpunkte sind bei jeder Firmware gleich und werden automatisch
+angehängt.
 
 | Feld | Beispielwert |
 |---|---|
-| Basis | `zigbee.0.e8f60afffefd3000.base` |
-| Gelenk 1 | `zigbee.0.e8f60afffefd3000.j1` |
-| Gelenk 2 | `zigbee.0.e8f60afffefd3000.j2` |
-| Greifer | `zigbee.0.e8f60afffefd3000.grip` |
-| AUTO | `zigbee.0.e8f60afffefd3000.auto` |
-| WLAN | `zigbee.0.e8f60afffefd3000.wlan` |
-| Ist-Werte (optional) | `…base_ist`, `…j1_ist`, `…j2_ist`, `…grip_ist` |
+| Basis-Pfad | `zigbee.0.e8f60afffefd3000` |
+
+Daraus bindet der Adapter automatisch an:
+
+```
+<Basis>.base      <Basis>.j1        <Basis>.j2       <Basis>.grip
+<Basis>.auto      <Basis>.wlan
+<Basis>.base_ist  <Basis>.j1_ist    <Basis>.j2_ist   <Basis>.grip_ist
+```
+
+Der Pfad ist der Eintrag, den der Zigbee-Adapter für das Gerät anlegt — im
+ioBroker-Objektbaum der Knoten `LOneArm_erforscht`. Fehlt ein Unter-Datenpunkt
+(z. B. weil eine ältere Firmware keine Ist-Werte hat), wird er übersprungen.
 
 Der Adapter schreibt mit `ack=false` auf die Ziele, also genau so, wie es der
 Zigbee-Adapter erwartet. Die Oberfläche liest die Werte zyklisch zurück und
