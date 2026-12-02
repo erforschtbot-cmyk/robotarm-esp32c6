@@ -23,6 +23,15 @@ automatisch angehängt:
 base  j1  j2  grip  auto  wlan  base_ist  j1_ist  j2_ist  grip_ist
 ```
 
+**Port:** Standard 8095. Feld auf `0` = automatisch `8095 + Instanznummer`.
+
+**Name:** erscheint im Kopf der Oberfläche.
+
+**Zweiter Arm:** Admin → Instanzen → `+` bei `robotarm`, neue Instanz
+**aktivieren** (wird deaktiviert angelegt), Basis-Pfad des zweiten Geräts
+eintragen, Port auf `0` lassen → läuft auf 8096. Der Button **WEITERE ARME**
+in der Oberfläche listet alle Arme.
+
 Die Oberfläche läuft danach unter `http://<iobroker-host>:8095/`.
 
 ## Bedienung

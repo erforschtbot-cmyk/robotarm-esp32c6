@@ -647,6 +647,25 @@ Der Pfad ist der Eintrag, den der Zigbee-Adapter für das Gerät anlegt — im
 ioBroker-Objektbaum der Knoten `LOneArm_erforscht`. Fehlt ein Unter-Datenpunkt
 (z. B. weil eine ältere Firmware keine Ist-Werte hat), wird er übersprungen.
 
+**Port:** Standard ist **8095**. Steht das Feld auf `0`, nimmt der Adapter
+automatisch `8095 + Instanznummer` — der zweite Arm landet damit ohne
+Portkonflikt auf 8096.
+
+**Name:** frei wählbar, erscheint im Kopf der Oberfläche (nützlich, wenn
+mehrere Arme laufen).
+
+### 8.2.1 Zweiter Arm
+
+1. Admin → **Instanzen** → beim Adapter `robotarm` auf **+**
+2. Die neue Instanz ist zunächst **deaktiviert** — in der Instanzliste
+   aktivieren (Häkchen setzen)
+3. In der neuen Instanz den **Basis-Pfad des zweiten Geräts** eintragen
+   (z. B. `zigbee.0.<andere-ieee>`), Port leer bzw. `0` lassen
+4. Speichern — der Adapter läuft dann auf 8096
+
+Der Button **WEITERE ARME** in der Oberfläche listet alle aktiven Instanzen
+mit Name, Port und Basis-Pfad und verlinkt sie direkt.
+
 Der Adapter schreibt mit `ack=false` auf die Ziele, also genau so, wie es der
 Zigbee-Adapter erwartet. Die Oberfläche liest die Werte zyklisch zurück und
 zeigt auch Änderungen von außen (Skript, Alexa, anderes Dashboard).

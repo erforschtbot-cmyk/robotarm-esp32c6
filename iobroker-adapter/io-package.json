@@ -1,11 +1,11 @@
 {
   "common": {
     "name": "robotarm",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "news": {
-      "0.2.0": {
-        "en": "Only one base path is needed; sub-paths are derived",
-        "de": "Nur noch ein Basis-Pfad noetig; Unter-Datenpunkte werden abgeleitet"
+      "0.3.0": {
+        "en": "Configurable port (0 = auto), name per arm, list of arms",
+        "de": "Port einstellbar (0 = automatisch), Name je Arm, Liste weiterer Arme"
       }
     },
     "title": "Roboterarm",
@@ -35,8 +35,9 @@
     ]
   },
   "native": {
-    "port": 8095,
-    "basePath": ""
+    "port": 0,
+    "basePath": "",
+    "name": ""
   },
   "objects": [],
   "instanceObjects": []

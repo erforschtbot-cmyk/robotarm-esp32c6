@@ -43,7 +43,8 @@ class RobotArm extends utils.Adapter {
     async onReady() {
         try {
             this.page = fs.readFileSync(path.join(__dirname, 'lib', 'ui.html'), 'utf8')
-                .split('<!--VERSION-->').join(VERSION);
+                .split('<!--VERSION-->').join(VERSION)
+                .split('<!--NAME-->').join(String(this.config.name || 'Roboterarm'));
         } catch (e) {
             this.log.error(`lib/ui.html fehlt: ${e.message}`);
             return;
@@ -74,7 +75,9 @@ class RobotArm extends utils.Adapter {
             }
         }
 
-        const port = Number(this.config.port) || 8095;
+        // 0 = automatisch: 8095 + Instanznummer. So kann ein zweiter Arm
+        // ohne Portkonflikt als eigene Instanz laufen.
+        const port = Number(this.config.port) || (8095 + Number(this.instance || 0));
         this.server = http.createServer((req, res) => this.handleHttp(req, res));
         this.server.on('error', e => this.log.error(`HTTP: ${e.message}`));
         this.server.listen(port, () => {
@@ -114,6 +117,11 @@ class RobotArm extends utils.Adapter {
                 'Cache-Control': 'no-store',
             });
             res.end(this.page);
+            return;
+        }
+
+        if (url.pathname === '/arms') {
+            this.handleArms(req, res);
             return;
         }
 
@@ -174,6 +182,65 @@ class RobotArm extends utils.Adapter {
         }
 
         res.writeHead(404, { 'Content-Type': 'text/plain' }).end('not found');
+    }
+
+    async handleArms(req, res) {
+        let rows = [];
+        try {
+            const view = await this.getObjectViewAsync('system', 'instance', {
+                startkey: 'system.adapter.robotarm.',
+                endkey: 'system.adapter.robotarm.\u9999',
+            });
+            rows = (view && view.rows) || [];
+        } catch (e) {
+            this.log.warn(`Instanzen nicht lesbar: ${e.message}`);
+        }
+
+        const host = String(req.headers.host || '').split(':')[0] || 'localhost';
+        const arms = rows
+            .map(row => {
+                const inst = Number(String(row.id).split('.').pop());
+                const nat = (row.value && row.value.native) || {};
+                const port = Number(nat.port) || (8095 + inst);
+                return {
+                    inst,
+                    name: nat.name || `Roboterarm ${inst}`,
+                    port,
+                    url: `http://${host}:${port}/`,
+                    enabled: !(row.value && row.value.common && row.value.common.enabled === false),
+                    basePath: nat.basePath || '',
+                };
+            })
+            .filter(a => a.enabled)
+            .sort((a, b) => a.inst - b.inst);
+
+        const items = arms.map(a => `
+          <li>
+            <a href="${a.url}">${a.name}</a>
+            <span class="meta">Port ${a.port}${a.basePath ? ' · ' + a.basePath : ''}</span>
+          </li>`).join('');
+
+        const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Roboterarme</title>
+<style>
+body{margin:0;background:#0a0e17;color:#c8e6ff;font-family:ui-monospace,Menlo,Consolas,monospace;padding:24px}
+h1{font-size:15px;letter-spacing:3px;color:#4fd1ff}
+ul{list-style:none;padding:0;max-width:560px}
+li{background:#101827;border:1px solid #1b2b40;border-radius:10px;padding:14px 16px;margin-bottom:10px}
+a{color:#4fd1ff;text-decoration:none;font-size:15px;letter-spacing:1px}
+.meta{display:block;font-size:11px;color:#54718c;margin-top:4px}
+p{font-size:11px;color:#54718c;line-height:1.7;max-width:560px}
+b{color:#7fa8c9}
+</style></head><body>
+<h1>ROBOTERARME</h1>
+<ul>${items || '<li>Keine aktive Instanz gefunden.</li>'}</ul>
+<p><b>Zweiten Arm hinzufuegen:</b> ioBroker-Admin &rarr; Adapter &rarr; Instanzen &rarr;
+„+“ bei <b>robotarm</b>. In der neuen Instanz den Basis-Pfad des zweiten Geraets
+eintragen; der Port wird automatisch 8096, 8097 … (Feld leer oder 0 lassen).</p>
+</body></html>`;
+
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(html);
     }
 
     sendJson(res, obj, code = 200) {

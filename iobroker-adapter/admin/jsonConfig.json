@@ -6,17 +6,25 @@
       "type": "panel",
       "label": "Allgemein",
       "items": {
+        "name": {
+          "type": "text",
+          "label": "Name dieses Arms",
+          "placeholder": "Roboterarm",
+          "sm": 12,
+          "md": 6
+        },
         "port": {
           "type": "number",
           "label": "HTTP-Port der Oberflaeche",
-          "min": 1024,
+          "help": "0 = automatisch (8095 + Instanznummer). Fuer einen zweiten Arm die Instanz einfach hinzufuegen.",
+          "min": 0,
           "max": 65535,
           "sm": 12,
-          "md": 4
+          "md": 6
         },
         "hint": {
           "type": "staticText",
-          "text": "Die Oberflaeche laeuft unter http://&lt;iobroker-host&gt;:PORT/ und schreibt auf die Datenpunkte, die sich aus dem Basis-Pfad ergeben.",
+          "text": "Die Oberflaeche laeuft unter http://&lt;iobroker-host&gt;:PORT/ . Mit dem Button <b>WEITERE ARME</b> in der Oberflaeche siehst du alle angelegten Arme.",
           "sm": 12
         }
       }

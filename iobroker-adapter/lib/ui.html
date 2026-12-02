@@ -30,6 +30,7 @@ button{width:100%;padding:13px;border-radius:10px;border:1px solid #ff4d6d55;bac
 button:active{background:#2a1620}
 button.on{border-color:#2ecc7155;background:#0f1a13;color:#2ecc71}
 button.wlan{grid-column:1/-1;border-color:#a78bfa55;background:#14101f;color:#a78bfa}
+button.arms{grid-column:1/-1;border-color:#2b4460;background:#0d1622;color:#7fa8c9}
 .hint{font-size:11px;color:#54718c;letter-spacing:.4px;line-height:1.5}
 @media(max-width:720px){
   .rig{grid-template-columns:1fr;gap:10px}
@@ -37,7 +38,7 @@ button.wlan{grid-column:1/-1;border-color:#a78bfa55;background:#14101f;color:#a7
   .links{display:none}
 }
 </style></head><body>
-<header><h1>ROBOT ARM<small>IOBROKER · UI <!--VERSION--></small></h1><div class="dot" id="d"></div></header>
+<header><h1><!--NAME--><small>IOBROKER · UI <!--VERSION--></small></h1><div class="dot" id="d"></div></header>
 <div class="wrap">
   <div class="rig" id="rig">
     <div class="armwrap">
@@ -90,6 +91,7 @@ button.wlan{grid-column:1/-1;border-color:#a78bfa55;background:#14101f;color:#a7
     <button id="auto">AUTO: AUS</button>
     <button id="stop">ALLES STOP</button>
     <button class="wlan" id="wlan">WLAN-MODUS</button>
+    <button class="arms" id="arms">WEITERE ARME</button>
   </div>
   <div class="hint">
     Schreibt auf die in der Adapter-Konfiguration hinterlegten Datenpunkte.<br>
@@ -188,6 +190,7 @@ const toggleAuto=v=>{
 };
 el('auto').onclick=()=>toggleAuto(!auto);
 el('stop').onclick=()=>{if(auto)toggleAuto(false);['base','j1','j2'].forEach(id=>el(id).value=0);upd();send();};
+el('arms').onclick=()=>{window.open('/arms','_blank');};
 el('wlan').onclick=()=>{
   if(confirm('WLAN-Modus aktivieren?\nDas Geraet verlaesst das Zigbee-Netz und rebootet in den WLAN-Modus.')){
     fetch('/mode?wlan=1').then(()=>{document.body.innerHTML='<h1 style="padding:30px;color:#a78bfa">WLAN-Modus wird aktiviert ...</h1>';}).catch(()=>{});
