@@ -625,6 +625,32 @@ lovelace:
 Die Ansicht: Ist-Werte, Greifer-Sollwinkel mit Auf/Zu, Tasten für Basis und
 beide Gelenke (2 s Puls, dann 0), AUTO an/aus, Stop, „zurück ins WLAN".
 
+**Halte-Tasten (Loslassen = Stop):** `homeassistant/robotarm-hold-button.js`
+ist eine kleine Lovelace-Karte, die eine Achse fährt, solange man sie drückt,
+und beim Loslassen sofort 0 schreibt — inklusive `pointercancel`,
+Fokusverlust und Tab-Wechsel.
+
+```bash
+cp homeassistant/robotarm-hold-button.js /config/www/
+```
+
+```yaml
+lovelace:
+  resources:
+    - url: /local/robotarm-hold-button.js
+      type: module
+```
+
+Karte:
+
+```yaml
+- type: custom:robotarm-hold-button
+  entity: number.0xe8f60afffefd3000_base
+  value: -40
+  name: Basis links
+  icon: mdi:rotate-left
+```
+
 ### 6.6 Optional: über ioBroker (wenn schon vorhanden)
 
 Wer ioBroker ohnehin betreibt, kann HA über den Adapter anbinden, statt einen
@@ -765,6 +791,7 @@ Istwert ist im Stand immer 0.
 | `homeassistant/robotarm.yaml` | HA-Paket für die ioBroker-Brücke (optional) |
 | `homeassistant/z2m-dashboard.yaml` | Lovelace-Ansicht für Z2M-Entitäten |
 | `homeassistant/z2m-scripts.yaml` | Puls-Skripte für Basis/Gelenke (Z2M) |
+| `homeassistant/robotarm-hold-button.js` | Lovelace-Karte „halten = fahren, loslassen = 0" |
 | `homeassistant/dashboard.yaml` | Lovelace-Ansicht für die ioBroker-Brücke |
 | `secrets.h.example` | Vorlage für WLAN-/OTA-Zugang |
 | `firmware/robotarm-v5.2.0-merged.bin` | fertige Firmware zum Flashen (ohne Zugangsdaten); ältere Versionen liegen daneben |

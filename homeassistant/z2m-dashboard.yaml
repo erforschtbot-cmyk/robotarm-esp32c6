@@ -32,30 +32,36 @@ views:
         columns: 2
         square: false
         cards:
-          - type: button
+          - type: custom:robotarm-hold-button
+            entity: number.0xe8f60afffefd3000_base
+            value: -40
             name: Basis links
             icon: mdi:rotate-left
-            tap_action: { action: call-service, service: script.robotarm_base_links }
-          - type: button
+          - type: custom:robotarm-hold-button
+            entity: number.0xe8f60afffefd3000_base
+            value: 40
             name: Basis rechts
             icon: mdi:rotate-right
-            tap_action: { action: call-service, service: script.robotarm_base_rechts }
-          - type: button
+          - type: custom:robotarm-hold-button
+            entity: number.0xe8f60afffefd3000_j1
+            value: -50
             name: Gelenk 1 links
             icon: mdi:arrow-left-bold
-            tap_action: { action: call-service, service: script.robotarm_j1_links }
-          - type: button
+          - type: custom:robotarm-hold-button
+            entity: number.0xe8f60afffefd3000_j1
+            value: 50
             name: Gelenk 1 rechts
             icon: mdi:arrow-right-bold
-            tap_action: { action: call-service, service: script.robotarm_j1_rechts }
-          - type: button
+          - type: custom:robotarm-hold-button
+            entity: number.0xe8f60afffefd3000_j2
+            value: -50
             name: Gelenk 2 links
             icon: mdi:arrow-left-bold
-            tap_action: { action: call-service, service: script.robotarm_j2_links }
-          - type: button
+          - type: custom:robotarm-hold-button
+            entity: number.0xe8f60afffefd3000_j2
+            value: 50
             name: Gelenk 2 rechts
             icon: mdi:arrow-right-bold
-            tap_action: { action: call-service, service: script.robotarm_j2_rechts }
       - type: entities
         title: Automatik
         entities:
