@@ -353,6 +353,14 @@ Weitere Voraussetzungen:
 Vollständige IDs: `zigbee.0.<ieee>.base` usw., z. B.
 `zigbee.0.e8f60afffefd3000.grip`.
 
+Im Zigbee-Adapter erscheint der Arm als `LOneArm_erforscht` mit den Ist-Werten:
+
+![LOneArm im Zigbee-Adapter](docs/zigbee-geraete.png)
+
+Die Datenpunkte im Objektbaum:
+
+![Datenpunkte des Geräts](docs/zigbee-datenpunkte.png)
+
 **Sicherheit:** Ohne neuen Fahrbefehl stoppen Basis und Gelenke nach **8 s**
 automatisch. Kommt kein Netz zustande, wartet das Gerät **180 s** (erster
 Pairing-Versuch) bzw. **10 Minuten** (es hat schon mal gejoint) und startet
