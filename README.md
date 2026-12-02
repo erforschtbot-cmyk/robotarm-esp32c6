@@ -693,6 +693,10 @@ Der Pfad ist der Eintrag, den der Zigbee-Adapter für das Gerät anlegt — im
 ioBroker-Objektbaum der Knoten `LOneArm_erforscht`. Fehlt ein Unter-Datenpunkt
 (z. B. weil eine ältere Firmware keine Ist-Werte hat), wird er übersprungen.
 
+![Einstellungen Allgemein](docs/adapter-einstellungen-allgemein.png)
+
+![Einstellungen Anbindung](docs/adapter-einstellungen-anbindung.png)
+
 **Port:** Standard ist **8095**. Steht das Feld auf `0`, nimmt der Adapter
 automatisch `8095 + Instanznummer` — der zweite Arm landet damit ohne
 Portkonflikt auf 8096.
