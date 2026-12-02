@@ -75,7 +75,7 @@ Für Zigbee: Converter einbinden, Permit Join öffnen, Button **ZIGBEE-MODUS**
 
 | DRV8833 | Verbinden mit |
 |---|---|
-| `VCC` (Logik) | 3V3 **oder** 5V des ESP32 — nur Logikversorgung |
+| `VCC` (Logik) | **+5–6 V der Netzteil-Schiene** (oder 3V3 des ESP32) — nur Logikversorgung |
 | `Motor Power` / `VM` | **+5…6 V externes Netzteil** |
 | `GND` | gemeinsame Masse mit ESP32-GND und Netzteil-Minus |
 | `IN1` | GPIO 4 |
