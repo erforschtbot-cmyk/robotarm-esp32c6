@@ -5,7 +5,7 @@ TT-Getriebemotor (DRV8833), zwei 360°-Servos als Gelenke und ein 180°-Servo
 als Greifer. Bedienung über eine Web-Oberfläche im WLAN, inklusive
 AUTO-Modus, OTA-Update und Zustandsspeicher im NVS.
 
-**Version:** v4.1.2 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
+**Version:** v5.0.0 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
 
 Zwei Betriebsmodi, umschaltbar ohne Neuflashen:
 **WLAN** (Web-UI + OTA) und **Zigbee** (Endgerät am ioBroker-Zigbee-Adapter).
@@ -17,10 +17,11 @@ Gelenk 2  9G Micro Servo 360°            → GPIO 10
 Greifer   9G Micro Servo 180°            → GPIO 11
 ```
 
-**Schnellstart:** verkabeln (Abschnitt 2) → `secrets.h` anlegen (3.2) →
-`arduino-cli compile --fqbn esp32:esp32:esp32c6:ZigbeeMode=ed,PartitionScheme=custom .`
-→ flashen (3.3) → Web-UI auf `http://robotarm.local:8088` → für Zigbee:
-Converter einbinden, Permit Join öffnen, Button **ZIGBEE-MODUS** (Abschnitt 5).
+**Schnellstart:** verkabeln (Abschnitt 2) → fertige
+`firmware/robotarm-v5.0.0-merged.bin` flashen (3.1) → WLAN über den Setup-AP
+`RobotArm-Setup` einrichten (3.2) → Web-UI auf `http://robotarm.local:8088`.
+Für Zigbee: Converter einbinden, Permit Join öffnen, Button **ZIGBEE-MODUS**
+(Abschnitt 5). Selbst bauen: 3.4.
 
 ---
 
@@ -106,38 +107,50 @@ kommen.
 
 ---
 
-## 3. Bauen und Flashen
+## 3. Flashen und erste Inbetriebnahme
 
-### 3.1 Voraussetzungen
+### 3.1 Fertige Firmware flashen (ohne Werkzeuge)
+
+Im Repo liegt eine fertige **`firmware/robotarm-v5.0.0-merged.bin`** (4 MB:
+Bootloader, Partitionstabelle, App). Sie enthält **keine** Zugangsdaten —
+WLAN wird beim ersten Start eingerichtet.
+
+```bash
+esptool --chip esp32c6 --port /dev/ttyUSB0 write-flash 0x0 robotarm-v5.0.0-merged.bin
+```
+
+Unter Windows geht auch der *ESP32 Flash Download Tool* (Adresse `0x0`) oder
+`esptool.py`. Nach dem Flash startet das Gerät im Setup-Modus.
+
+### 3.2 Erste Inbetriebnahme (WLAN)
+
+1. Der Arm meldet sich als WLAN **`RobotArm-Setup`**, Passwort **`12345678`**.
+2. Mit Handy oder Rechner verbinden und **`http://192.168.4.1`** öffnen
+   (Captive Portal öffnet sich meist von selbst).
+3. WLAN-Name und Passwort eintragen, speichern — das Gerät rebootet ins
+   Heimnetz.
+4. Danach: **`http://robotarm.local:8088`** (oder die IP aus dem Router).
+
+Zugangsdaten ändern oder Gerät umziehen: `http://<ip>:8088/forget?wifi=1`
+löscht die gespeicherten Daten und startet wieder den Setup-AP.
+
+### 3.3 Zugangsdaten im Quelltext (optional)
+
+Wer selbst baut, kann `secrets.h` (Vorlage: `secrets.h.example`) anlegen.
+Beim ersten Start wandern die Werte ins NVS und gelten von da an. Ohne
+`secrets.h` startet die Firmware im Setup-Modus, wie oben.
+
+`OTA_PASS` ist ebenfalls optional: ohne Passwort wird ArduinoOTA gar nicht
+erst gestartet, es bleibt der HTTP-Upload unter `/update`.
+
+### 3.4 Selbst bauen
 
 - Arduino-IDE oder `arduino-cli` mit ESP32-Core ≥ 3.x
 - Board: **ESP32C6 Dev Module**
-- Partitionierung: **`PartitionScheme=min_spiffs`** (zwei App-Slots à 1,9 MB —
-  Voraussetzung für OTA)
 - Bibliotheken: keine externen, nur der ESP32-Core
 
-### 3.2 Zugangsdaten
-
-`secrets.h.example` kopieren und ausfüllen:
-
-```c
-#pragma once
-#define WIFI_SSID "dein-wlan"
-#define WIFI_PASS "dein-passwort"
-#define OTA_PASS  "ota-passwort"
-```
-
-`secrets.h` ist per `.gitignore` ausgeschlossen und gehört **nicht** ins Repo.
-
-> **Warum hier keine fertige `.bin` liegt:** WLAN- und OTA-Passwort werden
-> beim Kompilieren fest in die Firmware geschrieben. Ein veröffentlichtes
-> Binary würde diese Zugangsdaten im Klartext mitliefern. Deshalb: Quellcode
-> veröffentlichen, Firmware selbst bauen.
-
-### 3.3 Kommandozeile
-
 ```bash
-# mit Zigbee (empfohlen, volle Firmware)
+# mit Zigbee (volle Firmware)
 arduino-cli compile --fqbn esp32:esp32:esp32c6:ZigbeeMode=ed,PartitionScheme=custom .
 arduino-cli upload  --fqbn esp32:esp32:esp32c6:ZigbeeMode=ed,PartitionScheme=custom -p /dev/ttyUSB0 .
 
@@ -153,17 +166,17 @@ Bei nativem USB (kein CH340) zusätzlich `CDCOnBoot=cdc` setzen, sonst bleibt
 von `min_spiffs` auf diese Tabelle geht **nur per USB** — OTA schreibt nur die
 App, nicht die Partitionstabelle. Danach sind OTA-Updates wieder normal möglich.
 
-### 3.4 OTA
+### 3.5 OTA
 
-1. **HTTP-Upload (zuverlässig):** `http://robotarm.local:8088/update` im
-   Browser öffnen und die `.bin` auswählen, oder
+1. **HTTP-Upload (zuverlaessig):** `http://robotarm.local:8088/update` im
+   Browser oeffnen und die `.bin` auswaehlen, oder
    ```bash
    curl -F "update=@robotarm.ino.bin" http://robotarm.local:8088/update
    ```
-2. **ArduinoOTA:** Port 3232, Passwort aus `secrets.h`.
+2. **ArduinoOTA:** Port 3232, nur wenn `OTA_PASS` gesetzt ist.
 
-Erfolg **nur** über die Versionskonstante in `/state` prüfen — die
-`arduino-cli upload`-Meldung über WLAN ist oft kosmetisch falsch.
+Erfolg **nur** ueber die Versionskonstante in `/state` pruefen — die
+`arduino-cli upload`-Meldung ueber WLAN ist oft kosmetisch falsch.
 
 ---
 
@@ -178,6 +191,7 @@ Erfolg **nur** über die Versionskonstante in `/state` prüfen — die
 | `/log` | Ringpuffer der letzten 24 API-Aufrufe |
 | `/update` | Firmware-Upload per Browser |
 | `/mode?zb=1` | wechselt in den Zigbee-Modus (Reboot) |
+| `/forget?wifi=1` | loescht WLAN-Zugang, Neustart in den Setup-AP |
 
 Werte: Base/Gelenk 1/2 **−100…100** (Prozent, Vorzeichen = Richtung),
 Greifer **0…180** (Grad).
@@ -555,9 +569,10 @@ Istwert ist im Stand immer 0.
 | `partitions.csv` | 4-MB-Tabelle: 2 App-Slots (OTA) + `zb_storage` für Zigbee |
 | `iobroker/robotarm-converter.js` | externer Konverter für ioBroker.zigbee |
 | `secrets.h.example` | Vorlage für WLAN-/OTA-Zugang |
+| `firmware/robotarm-v5.0.0-merged.bin` | fertige Firmware zum Flashen (ohne Zugangsdaten) |
 | `docs/ui.png` | Screenshot der Web-UI |
 | `docs/adapter-ui.png` | Screenshot der Adapter-Oberfläche |
 | `iobroker-adapter/` | ioBroker-Adapter (UI auf konfigurierbaren Datenpunkten) |
 | `.gitignore` | schließt `secrets.h` und Build-Artefakte aus |
 
-Lizenz: privat / noch festzulegen.
+Lizenz: MIT fuer den Adapter, Firmware fuer den privaten Gebrauch freigegeben.

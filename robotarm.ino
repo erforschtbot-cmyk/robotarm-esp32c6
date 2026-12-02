@@ -26,7 +26,22 @@
 #include "esp_timer.h"
 #include "driver/gpio.h"
 #include "sdkconfig.h"
+#include <DNSServer.h>
+
+// Zugangsdaten sind optional: liegen sie in secrets.h, wandern sie beim ersten
+// Start ins NVS. Ohne secrets.h startet das Geraet in den WLAN-Setup-Modus.
+#if __has_include("secrets.h")
 #include "secrets.h"
+#endif
+#ifndef WIFI_SSID
+#define WIFI_SSID ""
+#endif
+#ifndef WIFI_PASS
+#define WIFI_PASS ""
+#endif
+#ifndef OTA_PASS
+#define OTA_PASS ""
+#endif
 
 // Zigbee-Code nur, wenn der Core mit Zigbee-Modus gebaut wird
 // (CONFIG_ZB_ENABLED steht bei C6 auch ohne Zigbee-Modus auf 1)
@@ -38,7 +53,7 @@
 #endif
 
 // ---------------- Pins ----------------
-const char *FW_VERSION = "v4.1.3";
+const char *FW_VERSION = "v5.0.0";
 const int M_PWM = 4, M_DIR = 5;
 const int S_J1  = 6;
 const int S_J2  = 10;
@@ -66,8 +81,16 @@ uint32_t g_lastMove = 0;
 const uint32_t SERVO_HOLD_MS = 2500;   // Nachlauf, danach Pulse aus
 
 WebServer server(8088);
+WebServer setupServer(80);
+DNSServer dns;
 esp_timer_handle_t servo_timer = nullptr;
 Preferences prefs;
+
+String g_ssid, g_wpass;
+bool   g_setupMode = false;
+
+void startSetupPortal(bool keepSta);
+void stopSetupPortal();
 
 // ---- Befehls-Log (Ringpuffer) ----
 #define LOGN 24
@@ -737,6 +760,9 @@ void initNetServices() {
     MDNS.addService("http", "tcp", 8088);
     Serial.println(F("mDNS: http://robotarm.local:8088"));
   }
+  if (strlen(OTA_PASS) == 0) {
+    Serial.println(F("OTA: kein Passwort gesetzt (secrets.h) -> nur HTTP /update"));
+  } else {
   ArduinoOTA.setHostname("robotarm");
   ArduinoOTA.setPassword(OTA_PASS);
   ArduinoOTA.onStart([]() {
@@ -750,6 +776,7 @@ void initNetServices() {
   });
   ArduinoOTA.begin();
   Serial.println(F("OTA bereit"));
+  }
 }
 
 // WLAN dauerhaft im Auge behalten: kein Umschalten in reinen AP-Modus
@@ -760,9 +787,7 @@ void ensureWifi() {
     g_lastOk = now;
     initNetServices();
     if (g_apOn) {
-      WiFi.softAPdisconnect(true);
-      WiFi.mode(WIFI_STA);
-      g_apOn = false;
+      stopSetupPortal();
       Serial.println(F("Notfall-AP aus, STA verbunden"));
     }
     return;
@@ -773,21 +798,92 @@ void ensureWifi() {
     g_lastTry = now;
     Serial.println(F("WLAN-Reconnect..."));
     WiFi.disconnect();
-    WiFi.begin(WIFI_SSID, WIFI_PASS);
+    WiFi.begin(g_ssid.c_str(), g_wpass.c_str());
   }
 
   // nach 90 s ohne Verbindung: AP zusaetzlich, STA laeuft weiter
   if (!g_apOn && (now - g_lastOk > 90000)) {
-    WiFi.mode(WIFI_AP_STA);
-    WiFi.softAP("RobotArm", "12345678");
+    startSetupPortal(true);
     g_apOn = true;
     Serial.print(F("Notfall-AP aktiv: "));
     Serial.println(WiFi.softAPIP());
   }
 }
 
+// ---------------- WLAN-Setup-Portal ----------------
+const char SETUP_PAGE[] PROGMEM = R"HTML(<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Robot Arm Setup</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0a0e17;color:#c8e6ff;font-family:ui-monospace,Menlo,Consolas,monospace;padding:24px}
+h1{font-size:15px;letter-spacing:3px;color:#4fd1ff}
+.card{background:#101827;border:1px solid #1b2b40;border-radius:12px;padding:20px;max-width:460px}
+label{display:block;font-size:12px;color:#7fa8c9;margin:14px 0 6px;letter-spacing:1px}
+input{width:100%;padding:12px;border-radius:8px;border:1px solid #1b2b40;background:#0c1420;color:#c8e6ff;font-family:inherit;font-size:14px}
+button{width:100%;margin-top:18px;padding:14px;border-radius:10px;border:1px solid #4fd1ff55;background:#0f1a22;color:#4fd1ff;font-family:inherit;letter-spacing:2px;cursor:pointer}
+p{font-size:11px;color:#54718c;line-height:1.6}
+</style></head><body>
+<h1>ROBOT ARM · WLAN</h1>
+<div class="card">
+<form method="POST" action="/save">
+<label>WLAN-NAME (SSID)</label>
+<input name="ssid" maxlength="32" required autocomplete="off">
+<label>PASSWORT</label>
+<input name="pass" type="password" maxlength="64">
+<button>SPEICHERN &amp; NEUSTART</button>
+</form>
+<p>Danach ist der Arm im Heimnetz unter <b>http://robotarm.local:8088</b> erreichbar.
+Zigbee ist optional: erst im Adapter „Permit Join" oeffnen, dann in der Web-UI
+<b>ZIGBEE-MODUS</b> druecken.</p>
+</div></body></html>)HTML";
+
+void handleSetupPage() {
+  setupServer.send_P(200, "text/html", SETUP_PAGE);
+}
+
+void handleSetupSave() {
+  String ssid = setupServer.arg("ssid");
+  String pass = setupServer.arg("pass");
+  if (ssid.length() == 0) {
+    setupServer.send(400, "text/plain", "SSID fehlt");
+    return;
+  }
+  prefs.putString("ssid", ssid);
+  prefs.putString("wpass", pass);
+  setupServer.send(200, "text/html",
+    "<meta charset=utf-8><body style='background:#0a0e17;color:#c8e6ff;font-family:monospace;padding:24px'>"
+    "<h2>Gespeichert</h2><p>Neustart laeuft ...</p></body>");
+  delay(900);
+  ESP.restart();
+}
+
+void startSetupPortal(bool keepSta) {
+  g_setupMode = !keepSta;
+  WiFi.mode(keepSta ? WIFI_AP_STA : WIFI_AP);
+  WiFi.softAP("RobotArm-Setup", "12345678");
+  dns.start(53, "*", WiFi.softAPIP());
+  setupServer.begin();
+  Serial.print(F("Setup-AP: RobotArm-Setup / 12345678  ->  http://"));
+  Serial.println(WiFi.softAPIP());
+}
+
+void stopSetupPortal() {
+  dns.stop();
+  setupServer.stop();
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_STA);
+  g_apOn = false;
+  g_setupMode = false;
+}
+
 void setupWifi() {
   Serial.println(F("=== MODUS: WLAN ==="));
+  setupServer.on("/", handleSetupPage);
+  setupServer.on("/save", HTTP_POST, handleSetupSave);
+  setupServer.onNotFound([]() {
+    setupServer.sendHeader("Location", "http://192.168.4.1/", true);
+    setupServer.send(302, "text/plain", "");
+  });
   WiFi.setAutoReconnect(true);
   WiFi.persistent(true);
 
@@ -796,7 +892,7 @@ void setupWifi() {
 
   WiFi.mode(WIFI_STA);
   WiFi.setHostname("robotarm");
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  WiFi.begin(g_ssid.c_str(), g_wpass.c_str());
   Serial.print(F("Verbinde mit WLAN"));
   uint32_t t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < 20000) {
@@ -810,10 +906,9 @@ void setupWifi() {
     Serial.println(WiFi.localIP());
     initNetServices();
   } else {
-    WiFi.mode(WIFI_AP_STA);
-    WiFi.softAP("RobotArm", "12345678");
+    startSetupPortal(true);
     g_apOn = true;
-    Serial.print(F("Kein WLAN -> Notfall-AP: "));
+    Serial.print(F("Kein WLAN -> Setup-AP: "));
     Serial.println(WiFi.softAPIP());
   }
 
@@ -829,6 +924,17 @@ void setupWifi() {
       ESP.restart();
     } else {
       server.send(400, "text/plain", "zb=1 fehlt");
+    }
+  });
+  server.on("/forget", []() {
+    if (server.arg("wifi").toInt() != 0) {
+      prefs.remove("ssid");
+      prefs.remove("wpass");
+      server.send(200, "text/plain", "WLAN-Zugang geloescht, Neustart in den Setup-Modus");
+      delay(500);
+      ESP.restart();
+    } else {
+      server.send(400, "text/plain", "wifi=1 fehlt");
     }
   });
   server.on("/update", HTTP_GET, []() { server.send_P(200, "text/html", UPPAGE); });
@@ -879,6 +985,16 @@ void setup() {
   g_grip = prefs.getInt("grip", 90);
   g_mode = prefs.getUChar("mode", MODE_WIFI);
 
+  // WLAN-Zugang: NVS hat Vorrang, sonst einkompilierte secrets.h
+  g_ssid = prefs.getString("ssid", "");
+  g_wpass = prefs.getString("wpass", "");
+  if (g_ssid.length() == 0 && strlen(WIFI_SSID) > 0) {
+    g_ssid = WIFI_SSID;
+    g_wpass = WIFI_PASS;
+    prefs.putString("ssid", g_ssid);
+    prefs.putString("wpass", g_wpass);
+  }
+
   g_boots = prefs.getUInt("boots", 0) + 1;
   prefs.putUInt("boots", g_boots);
   switch (esp_reset_reason()) {
@@ -915,6 +1031,17 @@ void setup() {
   }
 #endif
 
+  if (g_ssid.length() == 0) {
+    setupServer.on("/", handleSetupPage);
+    setupServer.on("/save", HTTP_POST, handleSetupSave);
+    setupServer.onNotFound([]() {
+      setupServer.sendHeader("Location", "http://192.168.4.1/", true);
+      setupServer.send(302, "text/plain", "");
+    });
+    startSetupPortal(false);
+    return;
+  }
+
   setupWifi();
 }
 
@@ -929,7 +1056,15 @@ void loop() {
   }
 #endif
 
+  if (g_setupMode) {
+    dns.processNextRequest();
+    setupServer.handleClient();
+    delay(2);
+    return;
+  }
+
   server.handleClient();
+  if (g_apOn) { dns.processNextRequest(); setupServer.handleClient(); }
   ArduinoOTA.handle();
   ensureWifi();
   wifiLinkWatchdog();
