@@ -7,11 +7,10 @@
  *
  * Einbau:
  *   1. Datei nach /config/www/robotarm-hold-button.js
- *   2. in configuration.yaml:
- *        lovelace:
- *          resources:
- *            - url: /local/robotarm-hold-button.js
- *              type: module
+ *   2. Ressource in der Oberflaeche registrieren (gilt auch im Storage-Modus):
+ *        Einstellungen -> Dashboards -> Menue (drei Punkte) -> Ressourcen
+ *        URL: /local/robotarm-hold-button.js   Typ: JavaScript-Modul
+ *      Ein lovelace: resources:-Block in der configuration.yaml wird ignoriert.
  *   3. Karte:
  *        type: custom:robotarm-hold-button
  *        entity: number.0xe8f60afffefd3000_base

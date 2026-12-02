@@ -577,15 +577,30 @@ direkt. Nach dem Neustart steht im Log:
 drücken (war er vorher in einem anderen Netz: **ZIGBEE NEU KOPPELN**).
 Interview abwarten — das Gerät heißt `LOneArm_erforscht`.
 
-**Entitäten in Home Assistant** (per MQTT Discovery):
+**Entitäten in Home Assistant** (per MQTT Discovery, sobald der Arm gekoppelt ist):
 
-| Entität | Bedeutung |
-|---|---|
-| `number.…_base`, `…_j1`, `…_j2` | Geschwindigkeit −100…100 |
-| `number.…_grip` | Greiferwinkel 80…180° |
-| `number.…_auto` | Automatik 0/1 |
-| `number.…_wlan` | 1 = zurück ins WLAN |
-| `sensor.…_base_ist`, `…_j1_ist`, `…_j2_ist`, `…_grip_ist` | Rückmeldung |
+| Entität | Bedeutung | Bereich |
+|---|---|---|
+| `number.…_base`, `…_j1`, `…_j2` | Geschwindigkeit der Achse | −100…100 (0 = Stop) |
+| `number.…_grip` | Greiferwinkel | 80…180° (80 = zu) |
+| `number.…_auto` | Automatik ein/aus | 0 / 1 |
+| `number.…_wlan` | 1 = zurück ins WLAN | 0 / 1 |
+| `sensor.…_base_ist`, `…_j1_ist`, `…_j2_ist`, `…_grip_ist` | Istwerte | wie oben |
+
+> **Eigene IEEE-Adresse einsetzen!** Alle Beispiele hier nutzen die IEEE des
+> Testgeräts `0xe8f60afffefd3000`. Dein Arm hat eine andere — sie steht in
+> Zigbee2MQTT unter *Geräte → LOneArm_erforscht → IEEE-Adresse*. Vor dem
+> Kopieren in den Dateien ersetzen:
+>
+> ```bash
+> sed -i 's/0xe8f60afffefd3000/<deine-ieee>/g' \
+>     homeassistant/z2m-dashboard.yaml homeassistant/z2m-scripts.yaml
+> ```
+>
+> Wie die Entitäts-ID genau lautet, zeigt Home Assistant unter
+> *Einstellungen → Geräte & Dienste → Entitäten* (Suche nach `base`). Dort
+> lässt sich die ID auch umbenennen (z. B. in `number.arm_base`) — dann müssen
+> Dashboard und Skripte entsprechend angepasst werden.
 
 Beispiel: Greifer auf 140°, Basis 3 s nach links:
 
@@ -606,15 +621,37 @@ action:
 Getestet mit Zigbee2MQTT 2.12.1 und Home Assistant 2026.11.1 (EZSP v8):
 Koppeln, Konverter, Entitäten und `grip = 140` → `grip_ist = 140` laufen.
 
-**Fertiges Dashboard:** `homeassistant/z2m-dashboard.yaml` (Lovelace-Ansicht)
-und `homeassistant/z2m-scripts.yaml` (Puls-Skripte). Skripte in die
-`scripts.yaml` übernehmen, Dashboard-Datei nach `/config/` kopieren und in der
-`configuration.yaml` ergänzen:
+#### 6.5.1 Skripte anlegen (`homeassistant/z2m-scripts.yaml`)
+
+Zwölf Skripte: Basis/Gelenk 1/Gelenk 2 je links+rechts (2 s Puls, dann 0),
+Greifer auf/zu, AUTO an/aus, Stop, „zurück ins WLAN".
+
+**Variante A – Datei** (HA OS, Supervised oder Docker mit Zugriff auf `/config`):
+
+1. Datei öffnen: Dateieditor-, Samba- oder SSH-Add-on, alternativ
+   `docker exec -it homeassistant vi /config/scripts.yaml`.
+2. Inhalt von `homeassistant/z2m-scripts.yaml` **unter** die vorhandenen
+   Skripte hängen — ohne zweites `scripts:`, gleiche Einrückung (zwei Leerzeichen).
+3. *Entwicklerwerkzeuge → YAML → Skripte* neu laden (oder HA neu starten).
+
+**Variante B – Oberfläche:** *Einstellungen → Automatisierungen & Szenen →
+Skripte → **+ Skript hinzufügen** → ⋮ → In YAML bearbeiten* und die Blöcke
+einzeln einfügen.
+
+Prüfen: *Einstellungen → Entitäten*, Suche `script.robotarm_` → 12 Treffer.
+
+#### 6.5.2 Dashboard anlegen
+
+**Variante A – YAML-Datei** (so läuft es beim Test):
+
+1. `homeassistant/z2m-dashboard.yaml` nach `/config/robotarm_dashboard.yaml`
+   kopieren (gleicher Ordner wie `configuration.yaml`).
+2. In `configuration.yaml` ergänzen:
 
 ```yaml
 lovelace:
   dashboards:
-    robot-arm:          # Schlüssel MUSS einen Bindestrich enthalten
+    robot-arm:          # Schlüssel = URL-Pfad, Bindestrich ist Pflicht
       mode: yaml
       title: Roboterarm
       icon: mdi:robot
@@ -622,36 +659,74 @@ lovelace:
       filename: robotarm_dashboard.yaml
 ```
 
-Die Ansicht: Ist-Werte, Greifer-Sollwinkel mit Auf/Zu, Tasten für Basis und
-beide Gelenke (2 s Puls, dann 0), AUTO an/aus, Stop, „zurück ins WLAN".
+3. HA neu starten. Das Dashboard erscheint links in der Seitenleiste,
+   erreichbar unter `/robot-arm`.
 
-**Halte-Tasten (Loslassen = Stop):** `homeassistant/robotarm-hold-button.js`
-ist eine kleine Lovelace-Karte, die eine Achse fährt, solange man sie drückt,
-und beim Loslassen sofort 0 schreibt — inklusive `pointercancel`,
-Fokusverlust und Tab-Wechsel.
+> Der Schlüssel **muss** einen Bindestrich enthalten — `robotarm` lehnt HA mit
+> „Url path needs to contain a hyphen (-)" ab, das Frontend fällt dann in den
+> Wiederherstellungsmodus. `check_config` meldet das nicht.
 
-```bash
-cp homeassistant/robotarm-hold-button.js /config/www/
-```
+**Variante B – ohne Dateien:** *Einstellungen → Dashboards → **+ Dashboard
+hinzufügen*** → Titel „Roboterarm", URL-Pfad `robot-arm`, „Leeres Dashboard" →
+öffnen → ⋮ → *Rohkonfigurationseditor* → Inhalt von `z2m-dashboard.yaml`
+einfügen (ab `views:`).
 
-Die Ressource wird **über die Oberfläche** registriert:
-*Einstellungen → Dashboards → Ressourcen → Hinzufügen*, URL
-`/local/robotarm-hold-button.js`, Typ *JavaScript-Modul*.
+Die Ansicht enthält: Status (vier Istwerte), Greifer (Sollwinkel + Auf/Zu),
+sechs Halte-Tasten für Basis und beide Gelenke, Automatik (an/aus/Stop/WLAN).
 
-> Ein `lovelace: resources:`-Block in der `configuration.yaml` wird ignoriert,
-> solange die Dashboards im Storage-Modus laufen (HA loggt dann „Lovelace is
-> running in storage mode"). Deshalb der Weg über die UI bzw.
-> `.storage/lovelace_resources`.
+#### 6.5.3 Halte-Karte: Ressource registrieren
 
-Karte:
+Die Karte `custom:robotarm-hold-button` (`homeassistant/robotarm-hold-button.js`)
+fährt eine Achse, solange sie gedrückt wird, und schreibt beim Loslassen sofort
+0 — auch bei `pointercancel`, Fokusverlust oder Tab-Wechsel.
+
+1. Datei nach `/config/www/` kopieren (Ordner ggf. anlegen):
+   `mkdir -p /config/www && cp homeassistant/robotarm-hold-button.js /config/www/`
+2. In Home Assistant: *Einstellungen → Dashboards* → oben rechts **⋮** →
+   **Ressourcen** → **+ Ressource hinzufügen**
+   - URL: `/local/robotarm-hold-button.js`
+   - Typ: **JavaScript-Modul**
+3. Browser hart neu laden (**Strg+F5**). Ohne Reload bleibt die Meldung
+   „Custom element doesn't exist: robotarm-hold-button".
+
+> Menüpunkt „Ressourcen" fehlt? Im Profil (unten links) den **erweiterten
+> Modus** aktivieren.
+>
+> **Nicht** über `configuration.yaml` → `lovelace: resources:`: Dashboards im
+> Storage-Modus ignorieren den Block (Log: „Lovelace is running in storage
+> mode"), die Karte zeigt dann „Konfigurationsfehler". Genau daran sind wir
+> beim ersten Versuch gescheitert.
+
+**Kartenparameter:**
+
+| Feld | Pflicht | Bedeutung |
+|---|---|---|
+| `type` | ja | `custom:robotarm-hold-button` |
+| `entity` | ja | number-Entität der Achse (`…_base`, `…_j1`, `…_j2`) |
+| `value` | nein | Wert beim Drücken, Standard `50`; negativ = Gegenrichtung |
+| `name` | nein | Beschriftung, Standard „Arm" |
+| `icon` | nein | mdi-Icon, Standard `mdi:gesture-tap-hold` |
+
+Beispiel:
 
 ```yaml
-- type: custom:robotarm-hold-button
-  entity: number.0xe8f60afffefd3000_base
-  value: -80
-  name: Basis links
-  icon: mdi:rotate-left
+type: custom:robotarm-hold-button
+entity: number.0xe8f60afffefd3000_base
+value: -80
+name: Basis links
+icon: mdi:rotate-left
 ```
+
+Rechts in der Karte steht der aktuelle Wert der Entität. Für den Greifer ist
+die Karte nicht gedacht — der soll stehen bleiben, dafür die Skripte bzw. eine
+Gradzahl verwenden.
+
+**Kurz-Check nach dem Einbau**
+
+- [ ] `script.robotarm_base_links` existiert und die Basis fährt
+- [ ] `http://<ha>:8123/local/robotarm-hold-button.js` liefert 200
+- [ ] Dashboard `/robot-arm` zeigt sechs Halte-Tasten ohne Fehlermeldung
+- [ ] Taste halten → Arm fährt; loslassen → `number.…_base` steht auf 0
 
 > **Werte:** Basis mit **±80** ansteuern – bei ±40 dreht sie unter Last nicht an.
 > Greifer schließt auf **80**, nicht darunter (mechanischer Anschlag); die
