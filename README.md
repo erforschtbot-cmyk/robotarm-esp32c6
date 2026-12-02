@@ -57,6 +57,9 @@ Für Zigbee: Converter einbinden, Permit Join öffnen, Button **ZIGBEE-MODUS**
 
 ## 2. Verkabelung
 
+> **Schritt-für-Schritt-Lötanleitung** (Kabel, Reihenfolge, Prüfungen vor dem
+> Einschalten): [Beitrag im Forum-Thread](https://www.erforscht.com/forum/index.php?thread/503-l-one-roboterarm-2-0-einbindung-in-iobroker-zigbee-web-adapter-home-assistant/&postID=2220#post2220)
+
 ### 2.1 ESP32-C6 → Funktionen
 
 | Funktion | ESP32-C6 GPIO | Gegenstelle |
