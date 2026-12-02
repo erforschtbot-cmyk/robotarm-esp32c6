@@ -634,12 +634,14 @@ Fokusverlust und Tab-Wechsel.
 cp homeassistant/robotarm-hold-button.js /config/www/
 ```
 
-```yaml
-lovelace:
-  resources:
-    - url: /local/robotarm-hold-button.js
-      type: module
-```
+Die Ressource wird **über die Oberfläche** registriert:
+*Einstellungen → Dashboards → Ressourcen → Hinzufügen*, URL
+`/local/robotarm-hold-button.js`, Typ *JavaScript-Modul*.
+
+> Ein `lovelace: resources:`-Block in der `configuration.yaml` wird ignoriert,
+> solange die Dashboards im Storage-Modus laufen (HA loggt dann „Lovelace is
+> running in storage mode"). Deshalb der Weg über die UI bzw.
+> `.storage/lovelace_resources`.
 
 Karte:
 

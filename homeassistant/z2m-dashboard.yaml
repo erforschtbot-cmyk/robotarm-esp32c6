@@ -7,7 +7,7 @@ views:
       - type: markdown
         content: >
           **L One Roboterarm** – Achsen sind Geschwindigkeiten.
-          Tasten fahren 2 Sekunden und stoppen dann. Der Greifer bleibt stehen.
+          Taste **halten = fahren**, **loslassen = Stop**. Der Greifer bleibt stehen.
       - type: entities
         title: Status
         entities:
