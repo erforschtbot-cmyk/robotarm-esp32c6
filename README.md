@@ -279,6 +279,32 @@ Im Log muss stehen:
 Nur der **erste** Join braucht ein offenes Netz. Danach merkt sich das Gerät
 die Netzparameter und joint nach jedem Reboot selbstständig (verifiziert).
 
+### 5.3.1 Andere Koordinatoren
+
+Der Arm ist ein normales Zigbee-3.0-Endgerät mit dem **Default-Link-Key**; er
+kann nur beitreten, wenn das Netz offen ist. Der Weg dorthin unterscheidet
+sich je Koordinator:
+
+| System | Permit Join | Konverter nötig? |
+|---|---|---|
+| ioBroker (zigbee-Adapter) | Instanz → *Geräte* → **Permit join** | ja: `iobroker/robotarm-converter.js` (Abschnitt 5.2) |
+| Zigbee2MQTT | oben **Permit join (All)** | ja: `z2m/robotarm.js` nach `external_converters/`, Eintrag in `configuration.yaml` (gleiches Format wie der ioBroker-Konverter, mit Z2M noch nicht getestet) |
+| Home Assistant ZHA | *Gerät hinzufügen* → **Permit join** | **ja, Quirk** — ohne eigenen Quirk erscheint das Gerät als unbekannt. Noch nicht enthalten. |
+| deCONZ / Phoscon | *Gerät hinzufügen* → *Sensor suchen* | nur wenn eigene DDF vorhanden; sonst unbekannt |
+
+Wichtig: Konverter/Quirk **vor** dem Join einspielen. Sonst wird das Gerät
+zwar interviewt, bleibt aber „unsupported" und bekommt keine Datenpunkte.
+
+Weitere Voraussetzungen:
+
+- Der Koordinator muss den **Standard-Link-Key** verwenden (kein Install-Code-
+  oder Custom-Key-Netz).
+- Kanal ist egal — das Gerät scannt alle Kanäle; nach einem Kanalwechsel am
+  Koordinator joint es beim nächsten Reboot neu.
+- Im Zigbee-Modus ist WLAN aus. Zurück geht es über den Datenpunkt `wlan = 1`;
+  ohne erreichbares Netz fällt das Gerät nach 180 s (erster Versuch) bzw.
+  10 min (schon einmal gejoint) selbst zurück.
+
 ### 5.4 Datenpunkte
 
 | EP | Typ | Datenpunkt | Bereich | Bedeutung |
@@ -568,6 +594,7 @@ Istwert ist im Stand immer 0.
 | `robotarm.ino` | komplette Firmware (Web-UI, API, AUTO, OTA, Zigbee) |
 | `partitions.csv` | 4-MB-Tabelle: 2 App-Slots (OTA) + `zb_storage` für Zigbee |
 | `iobroker/robotarm-converter.js` | externer Konverter für ioBroker.zigbee |
+| `z2m/robotarm.js` | externer Konverter für Zigbee2MQTT |
 | `secrets.h.example` | Vorlage für WLAN-/OTA-Zugang |
 | `firmware/robotarm-v5.0.0-merged.bin` | fertige Firmware zum Flashen (ohne Zugangsdaten) |
 | `docs/ui.png` | Screenshot der Web-UI |
