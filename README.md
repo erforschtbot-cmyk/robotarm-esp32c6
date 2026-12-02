@@ -5,7 +5,7 @@ TT-Getriebemotor (DRV8833), zwei 360°-Servos als Gelenke und ein 180°-Servo
 als Greifer. Bedienung über eine Web-Oberfläche im WLAN, inklusive
 AUTO-Modus, OTA-Update und Zustandsspeicher im NVS.
 
-**Version:** v5.0.0 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
+**Version:** v5.1.0 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
 
 Zwei Betriebsmodi, umschaltbar ohne Neuflashen:
 **WLAN** (Web-UI + OTA) und **Zigbee** (Endgerät am ioBroker-Zigbee-Adapter).
@@ -18,7 +18,7 @@ Greifer   9G Micro Servo 180°            → GPIO 11
 ```
 
 **Schnellstart:** verkabeln (Abschnitt 2) → fertige
-`firmware/robotarm-v5.0.0-merged.bin` flashen (3.1) → WLAN über den Setup-AP
+`firmware/robotarm-v5.1.0-merged.bin` flashen (3.1) → WLAN über den Setup-AP
 `RobotArm-Setup` einrichten (3.2) → Web-UI auf `http://robotarm.local:8088`.
 Für Zigbee: Converter einbinden, Permit Join öffnen, Button **ZIGBEE-MODUS**
 (Abschnitt 5). Selbst bauen: 3.4.
@@ -111,7 +111,7 @@ kommen.
 
 ### 3.1 Fertige Firmware flashen (ohne Werkzeuge)
 
-Im Repo liegt eine fertige **`firmware/robotarm-v5.0.0-merged.bin`** (4 MB:
+Im Repo liegt eine fertige **`firmware/robotarm-v5.1.0-merged.bin`** (4 MB:
 Bootloader, Partitionstabelle, App). Sie enthält **keine** Zugangsdaten —
 WLAN wird beim ersten Start eingerichtet.
 
@@ -127,12 +127,30 @@ Unter Windows geht auch der *ESP32 Flash Download Tool* (Adresse `0x0`) oder
 1. Der Arm meldet sich als WLAN **`RobotArm-Setup`**, Passwort **`12345678`**.
 2. Mit Handy oder Rechner verbinden und **`http://192.168.4.1`** öffnen
    (Captive Portal öffnet sich meist von selbst).
-3. WLAN-Name und Passwort eintragen, speichern — das Gerät rebootet ins
-   Heimnetz.
+3. WLAN-Name, Passwort und **Gerätename (Hostname)** eintragen, speichern —
+   das Gerät rebootet ins Heimnetz.
 4. Danach: **`http://robotarm.local:8088`** (oder die IP aus dem Router).
+
+Der Gerätename bestimmt die mDNS-Adresse (`http://<name>.local:8088`) und den
+OTA-Namen. Standard ist `robotarm`.
 
 Zugangsdaten ändern oder Gerät umziehen: `http://<ip>:8088/forget?wifi=1`
 löscht die gespeicherten Daten und startet wieder den Setup-AP.
+
+### 3.2.1 Mehrere Arme
+
+Jeder Arm hat seine **eigene IP** — der Port bleibt bei allen **8088**, es gibt
+also keinen Konflikt. Nur der **Hostname** muss unterschiedlich sein, sonst
+kollidiert mDNS:
+
+| Gerät | Hostname | Adresse |
+|---|---|---|
+| Arm 1 | `robotarm` | `http://robotarm.local:8088` |
+| Arm 2 | `robotarm2` | `http://robotarm2.local:8088` |
+
+Der Name wird im Setup-AP gesetzt (Feld „Gerätename") und bleibt im NVS. Zum
+Ändern `…/forget?wifi=1` aufrufen — der Setup-AP zeigt den bisherigen Namen
+schon vorausgefüllt.
 
 ### 3.3 Zugangsdaten im Quelltext (optional)
 
@@ -698,7 +716,7 @@ Istwert ist im Stand immer 0.
 | `homeassistant/robotarm.yaml` | HA-Paket: REST-Sensor, Kommandos, Skripte |
 | `homeassistant/dashboard.yaml` | HA-Lovelace-Ansicht |
 | `secrets.h.example` | Vorlage für WLAN-/OTA-Zugang |
-| `firmware/robotarm-v5.0.0-merged.bin` | fertige Firmware zum Flashen (ohne Zugangsdaten) |
+| `firmware/robotarm-v5.1.0-merged.bin` | fertige Firmware zum Flashen (ohne Zugangsdaten) |
 | `docs/ui.png` | Screenshot der Web-UI |
 | `docs/adapter-ui.png` | Screenshot der Adapter-Oberfläche |
 | `iobroker-adapter/` | ioBroker-Adapter (UI auf konfigurierbaren Datenpunkten) |

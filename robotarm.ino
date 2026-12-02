@@ -53,7 +53,7 @@
 #endif
 
 // ---------------- Pins ----------------
-const char *FW_VERSION = "v5.0.0";
+const char *FW_VERSION = "v5.1.0";
 const int M_PWM = 4, M_DIR = 5;
 const int S_J1  = 6;
 const int S_J2  = 10;
@@ -86,7 +86,7 @@ DNSServer dns;
 esp_timer_handle_t servo_timer = nullptr;
 Preferences prefs;
 
-String g_ssid, g_wpass;
+String g_ssid, g_wpass, g_host;
 bool   g_setupMode = false;
 
 void startSetupPortal(bool keepSta);
@@ -721,7 +721,7 @@ void handleApi() {
 void handleState() {  int b = g_base, a = g_j1, c = g_j2, d = g_grip;
   String j = String("{\"base\":") + b + ",\"j1\":" + a + ",\"j2\":" + c + ",\"grip\":" + d +
              ",\"auto\":\"" + (g_auto ? 1 : 0) + "\",\"ver\":\"" + FW_VERSION +
-             "\",\"mode\":\"wifi\",\"boots\":" + g_boots + ",\"rst\":\"" + g_rstReason + "\"}";
+             "\",\"mode\":\"wifi\",\"host\":\"" + g_host + "\",\"boots\":" + g_boots + ",\"rst\":\"" + g_rstReason + "\"}";
   server.send(200, "application/json", j);
 }
 
@@ -756,14 +756,14 @@ void wifiLinkWatchdog() {
 void initNetServices() {
   if (g_netInit) return;
   g_netInit = true;
-  if (MDNS.begin("robotarm")) {
+  if (MDNS.begin(g_host.c_str())) {
     MDNS.addService("http", "tcp", 8088);
     Serial.println(F("mDNS: http://robotarm.local:8088"));
   }
   if (strlen(OTA_PASS) == 0) {
     Serial.println(F("OTA: kein Passwort gesetzt (secrets.h) -> nur HTTP /update"));
   } else {
-  ArduinoOTA.setHostname("robotarm");
+  ArduinoOTA.setHostname(g_host.c_str());
   ArduinoOTA.setPassword(OTA_PASS);
   ArduinoOTA.onStart([]() {
     stopMotors();
@@ -830,6 +830,10 @@ p{font-size:11px;color:#54718c;line-height:1.6}
 <input name="ssid" maxlength="32" required autocomplete="off">
 <label>PASSWORT</label>
 <input name="pass" type="password" maxlength="64">
+<label>GERAETENAME (HOSTNAME)</label>
+<input name="host" maxlength="31" value="<!--HOST-->" pattern="[a-zA-Z0-9-]+">
+<p style="margin-top:6px">Name fuer <b>http://NAME.local</b>. Bei zwei Armen verschieden
+waehlen, z. B. <b>robotarm</b> und <b>robotarm2</b>.</p>
 <button>SPEICHERN &amp; NEUSTART</button>
 </form>
 <p>Danach ist der Arm im Heimnetz unter <b>http://robotarm.local:8088</b> erreichbar.
@@ -838,7 +842,9 @@ Zigbee ist optional: erst im Adapter „Permit Join" oeffnen, dann in der Web-UI
 </div></body></html>)HTML";
 
 void handleSetupPage() {
-  setupServer.send_P(200, "text/html", SETUP_PAGE);
+  String page = FPSTR(SETUP_PAGE);
+  page.replace("<!--HOST-->", g_host);
+  setupServer.send(200, "text/html", page);
 }
 
 void handleSetupSave() {
@@ -848,6 +854,16 @@ void handleSetupSave() {
     setupServer.send(400, "text/plain", "SSID fehlt");
     return;
   }
+  String host = setupServer.arg("host");
+  host.toLowerCase();
+  String clean = "";
+  for (size_t i = 0; i < host.length() && clean.length() < 31; i++) {
+    char c = host[i];
+    if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') clean += c;
+  }
+  if (clean.length() == 0) clean = "robotarm";
+  prefs.putString("host", clean);
+
   prefs.putString("ssid", ssid);
   prefs.putString("wpass", pass);
   setupServer.send(200, "text/html",
@@ -891,7 +907,7 @@ void setupWifi() {
   g_lastTry = millis();
 
   WiFi.mode(WIFI_STA);
-  WiFi.setHostname("robotarm");
+  WiFi.setHostname(g_host.c_str());
   WiFi.begin(g_ssid.c_str(), g_wpass.c_str());
   Serial.print(F("Verbinde mit WLAN"));
   uint32_t t0 = millis();
@@ -988,6 +1004,9 @@ void setup() {
   // WLAN-Zugang: NVS hat Vorrang, sonst einkompilierte secrets.h
   g_ssid = prefs.getString("ssid", "");
   g_wpass = prefs.getString("wpass", "");
+  g_host = prefs.getString("host", "robotarm");
+  if (g_host.length() == 0) g_host = "robotarm";
+
   if (g_ssid.length() == 0 && strlen(WIFI_SSID) > 0) {
     g_ssid = WIFI_SSID;
     g_wpass = WIFI_PASS;
