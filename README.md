@@ -321,7 +321,7 @@ sich je Koordinator:
 | System | Permit Join | Konverter nötig? |
 |---|---|---|
 | ioBroker (zigbee-Adapter) | Instanz → *Geräte* → **Permit join** | ja: `iobroker/robotarm-converter.js` (Abschnitt 5.2) |
-| Zigbee2MQTT | oben **Permit join (All)** | ja: `z2m/robotarm.js` nach `external_converters/`, Eintrag in `configuration.yaml` (gleiches Format wie der ioBroker-Konverter, mit Z2M noch nicht getestet) |
+| Zigbee2MQTT | oben **Permit join (All)** | ja: `z2m/robotarm.mjs` nach `external_converters/`, Eintrag in `configuration.yaml` — getestet mit 2.12.1 |
 | Home Assistant ZHA | *Gerät hinzufügen* → **Permit join** | **ja, Quirk** — ohne eigenen Quirk erscheint das Gerät als unbekannt. Noch nicht enthalten. |
 | deCONZ / Phoscon | *Gerät hinzufügen* → *Sensor suchen* | nur wenn eigene DDF vorhanden; sonst unbekannt |
 
