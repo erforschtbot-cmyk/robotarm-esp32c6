@@ -99,7 +99,7 @@ module.exports = [{
         armExpose('base', -100, 100, '%', 'Base Geschwindigkeit', 3),
         armExpose('j1', -100, 100, '%', 'Gelenk 1 Geschwindigkeit', 3),
         armExpose('j2', -100, 100, '%', 'Gelenk 2 Geschwindigkeit', 3),
-        armExpose('grip', 0, 180, '°', 'Greifer Winkel', 3),
+        armExpose('grip', 80, 180, '°', 'Greifer Winkel (80 = zu)', 3),
         armExpose('auto', 0, 1, '', 'AUTO-Modus (0/1)', 3),
         armExpose('wlan', 0, 1, '', 'WLAN-Modus erzwingen (1)', 3),
         armExpose('base_ist', -100, 100, '%', 'Base Ist', 1),

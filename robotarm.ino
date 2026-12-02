@@ -53,11 +53,12 @@
 #endif
 
 // ---------------- Pins ----------------
-const char *FW_VERSION = "v5.2.0";
+const char *FW_VERSION = "v5.3.0";
 const int M_PWM = 4, M_DIR = 5;
 const int S_J1  = 6;
 const int S_J2  = 10;
 const int S_GRIP = 11;
+const int GRIP_MIN = 80;   // mechanischer Anschlag: nicht unter 80 Grad
 
 // ---------------- Betriebsmodus ----------------
 #define MODE_WIFI   0
@@ -159,7 +160,7 @@ void applyAll() {
   // Gelenk 2 laeuft gegenlaeufig: gleicher Betrag (gleiche Geschwindigkeit),
   // nur die Richtung ist umgedreht.
   g_us2 = 1500 - (constrain(g_j2, -100, 100) * 500) / 100;
-  g_us3 = 500 + (uint32_t)((constrain(g_grip, 0, 180) / 180.0f) * 2000.0f);
+  g_us3 = 500 + (uint32_t)((constrain(g_grip, GRIP_MIN, 180) / 180.0f) * 2000.0f);
 }
 
 void stopMotors() {
@@ -188,7 +189,7 @@ void startEpisode(uint32_t now) {
   dirBase = random(0, 2) ? 1 : -1;
   dirJ1 = random(0, 2) ? 1 : -1;
   dirJ2 = random(0, 2) ? 1 : -1;
-  gripTarget = random(75, 181);
+  gripTarget = random(GRIP_MIN, 181);
 }
 
 void endEpisode(uint32_t now) {
@@ -204,7 +205,7 @@ void endEpisode(uint32_t now) {
   } else {
     g_base = 0;
   }
-  gripTarget = random(75, 181);
+  gripTarget = random(GRIP_MIN, 181);
   g_nextEpAt = now + (uint32_t)random(180000, 600001);  // 3..10 Minuten
 }
 
@@ -248,7 +249,7 @@ void autoTick() {
 
   // --- Greifer: schnelle Wechsel 75..180 ---
   if (now >= tGrip) {
-    gripTarget = random(75, 181);
+    gripTarget = random(GRIP_MIN, 181);
     tGrip = now + random(300, 1500);
   }
   g_grip = gripTarget;
@@ -303,7 +304,7 @@ void zbManual() {
 void onZbBase(float v) { zbManual(); g_base = constrain((int)lroundf(v), -100, 100); applyAll(); }
 void onZbJ1(float v)   { zbManual(); g_j1   = constrain((int)lroundf(v), -100, 100); applyAll(); }
 void onZbJ2(float v)   { zbManual(); g_j2   = constrain((int)lroundf(v), -100, 100); applyAll(); }
-void onZbGrip(float v) { zbManual(); g_grip = constrain((int)lroundf(v), 0, 180); prefs.putInt("grip", g_grip); applyAll(); }
+void onZbGrip(float v) { zbManual(); g_grip = constrain((int)lroundf(v), GRIP_MIN, 180); prefs.putInt("grip", g_grip); applyAll(); }
 
 void onZbAuto(float v) {
   bool a = v >= 0.5f;
@@ -547,7 +548,7 @@ button.zb2{grid-column:1/-1;border-color:#ffb86b55;background:#1a130a;color:#ffb
     <div class="sliders">
       <div class="card" data-axis="grip" style="--c:#ff79c6">
         <div class="row"><span class="name">GREIFER</span><span class="val" id="v3">90</span></div>
-        <input type="range" id="grip" min="0" max="180" value="90">
+        <input type="range" id="grip" min="80" max="180" value="90">
       </div>
       <div class="card" data-axis="j2" style="--c:#ffb86b">
         <div class="row"><span class="name">GELENK 2</span><span class="val" id="v2">0</span></div>
@@ -730,7 +731,7 @@ void handleApi() {
     if (server.hasArg("base")) g_base = server.arg("base").toInt();
     if (server.hasArg("j1"))   g_j1 = server.arg("j1").toInt();
     if (server.hasArg("j2"))   g_j2 = server.arg("j2").toInt();
-    if (server.hasArg("grip")) g_grip = server.arg("grip").toInt();
+    if (server.hasArg("grip")) g_grip = constrain(server.arg("grip").toInt(), GRIP_MIN, 180);
   }
   applyAll();
   server.send(200, "application/json", "{\"ok\":1}");
@@ -1020,7 +1021,7 @@ void setup() {
   // Gespeicherten Zustand laden
   prefs.begin("arm", false);
   g_auto = prefs.getBool("auto", false);
-  g_grip = prefs.getInt("grip", 90);
+  g_grip = constrain((int)prefs.getInt("grip", 90), GRIP_MIN, 180);
   g_mode = prefs.getUChar("mode", MODE_WIFI);
 
   // WLAN-Zugang: NVS hat Vorrang, sonst einkompilierte secrets.h

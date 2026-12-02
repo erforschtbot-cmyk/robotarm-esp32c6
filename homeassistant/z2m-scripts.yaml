@@ -7,7 +7,7 @@ robotarm_base_links:
   sequence:
     - service: number.set_value
       target: { entity_id: number.0xe8f60afffefd3000_base }
-      data: { value: -40 }
+      data: { value: -80 }
     - delay: "00:00:02"
     - service: number.set_value
       target: { entity_id: number.0xe8f60afffefd3000_base }
@@ -19,7 +19,7 @@ robotarm_base_rechts:
   sequence:
     - service: number.set_value
       target: { entity_id: number.0xe8f60afffefd3000_base }
-      data: { value: 40 }
+      data: { value: 80 }
     - delay: "00:00:02"
     - service: number.set_value
       target: { entity_id: number.0xe8f60afffefd3000_base }
@@ -85,7 +85,7 @@ robotarm_greifer_zu:
   sequence:
     - service: number.set_value
       target: { entity_id: number.0xe8f60afffefd3000_grip }
-      data: { value: 20 }
+      data: { value: 80 }
 robotarm_auto_an:
   alias: "Arm: AUTO an"
   icon: mdi:robot

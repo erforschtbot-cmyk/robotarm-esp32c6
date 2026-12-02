@@ -27,19 +27,19 @@ views:
           - entity: script.robotarm_greifer_auf
             name: Oeffnen (170 Grad)
           - entity: script.robotarm_greifer_zu
-            name: Schliessen (20 Grad)
+            name: Schliessen (80 Grad)
       - type: grid
         columns: 2
         square: false
         cards:
           - type: custom:robotarm-hold-button
             entity: number.0xe8f60afffefd3000_base
-            value: -40
+            value: -80
             name: Basis links
             icon: mdi:rotate-left
           - type: custom:robotarm-hold-button
             entity: number.0xe8f60afffefd3000_base
-            value: 40
+            value: 80
             name: Basis rechts
             icon: mdi:rotate-right
           - type: custom:robotarm-hold-button

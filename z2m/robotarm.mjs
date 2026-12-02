@@ -60,7 +60,7 @@ export default {
         e.numeric('base', ea.STATE_SET).withValueMin(-100).withValueMax(100).withUnit('%').withDescription('Basis - Geschwindigkeit'),
         e.numeric('j1', ea.STATE_SET).withValueMin(-100).withValueMax(100).withUnit('%').withDescription('Gelenk 1 - Geschwindigkeit'),
         e.numeric('j2', ea.STATE_SET).withValueMin(-100).withValueMax(100).withUnit('%').withDescription('Gelenk 2 - Geschwindigkeit'),
-        e.numeric('grip', ea.STATE_SET).withValueMin(0).withValueMax(180).withUnit('°').withDescription('Greiferwinkel'),
+        e.numeric('grip', ea.STATE_SET).withValueMin(80).withValueMax(180).withUnit('°').withDescription('Greiferwinkel (80 = zu, 180 = offen)'),
         e.numeric('auto', ea.STATE_SET).withValueMin(0).withValueMax(1).withDescription('AUTO-Modus 0/1'),
         e.numeric('wlan', ea.STATE_SET).withValueMin(0).withValueMax(1).withDescription('1 = zurueck in den WLAN-Modus'),
         e.numeric('base_ist', ea.STATE).withUnit('%').withDescription('Basis Ist'),
@@ -69,6 +69,17 @@ export default {
         e.numeric('grip_ist', ea.STATE).withUnit('°').withDescription('Greifer Ist'),
     ],
     configure: async (device, coordinatorEndpoint, logger) => {
+        // Sollwerte einmal vom Geraet lesen, damit die number-Entitaeten nach
+        // einem Rejoin den tatsaechlichen Stand zeigen.
+        for (const ep of [1, 2, 3, 4, 5, 6]) {
+            const endpoint = device.getEndpoint(ep);
+            if (!endpoint) continue;
+            try {
+                await endpoint.read('genAnalogOutput', ['presentValue']);
+            } catch (err) {
+                logger?.debug?.(`read EP${ep}: ${err.message}`);
+            }
+        }
         for (const ep of [11, 12, 13, 14]) {
             const endpoint = device.getEndpoint(ep);
             if (!endpoint) continue;

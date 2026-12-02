@@ -5,7 +5,7 @@ TT-Getriebemotor (DRV8833), zwei 360°-Servos als Gelenke und ein 180°-Servo
 als Greifer. Bedienung über eine Web-Oberfläche im WLAN, inklusive
 AUTO-Modus, OTA-Update und Zustandsspeicher im NVS.
 
-**Version:** v5.2.0 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
+**Version:** v5.3.0 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
 
 > **Forum-Anleitung (ioBroker):** [L One Roboterarm 2.0 – Einbindung in ioBroker (Zigbee, Web-Adapter, Home Assistant)](https://www.erforscht.com/forum/index.php?thread/503-l-one-roboterarm-2-0-einbindung-in-iobroker-zigbee-web-adapter-home-assistant/)
 
@@ -20,7 +20,7 @@ Greifer   9G Micro Servo 180°            → GPIO 11
 ```
 
 **Schnellstart:** verkabeln (Abschnitt 2) → fertige
-`firmware/robotarm-v5.2.0-merged.bin` flashen (3.1) → WLAN über den Setup-AP
+`firmware/robotarm-v5.3.0-merged.bin` flashen (3.1) → WLAN über den Setup-AP
 `RobotArm-Setup` einrichten (3.2) → Web-UI auf `http://robotarm.local:8088`.
 Für Zigbee: Converter einbinden, Permit Join öffnen, Button **ZIGBEE-MODUS**
 (Abschnitt 5). Selbst bauen: 3.4.
@@ -113,12 +113,12 @@ kommen.
 
 ### 3.1 Fertige Firmware flashen (ohne Werkzeuge)
 
-Im Repo liegt eine fertige **`firmware/robotarm-v5.2.0-merged.bin`** (4 MB:
+Im Repo liegt eine fertige **`firmware/robotarm-v5.3.0-merged.bin`** (4 MB:
 Bootloader, Partitionstabelle, App). Sie enthält **keine** Zugangsdaten —
 WLAN wird beim ersten Start eingerichtet.
 
 ```bash
-esptool --chip esp32c6 --port /dev/ttyUSB0 write-flash 0x0 robotarm-v5.2.0-merged.bin
+esptool --chip esp32c6 --port /dev/ttyUSB0 write-flash 0x0 robotarm-v5.3.0-merged.bin
 ```
 
 Unter Windows geht auch der *ESP32 Flash Download Tool* (Adresse `0x0`) oder
@@ -345,7 +345,7 @@ Weitere Voraussetzungen:
 | 1 | Analog Output | `base` | −100…100 | Fahrgeschwindigkeit Basis |
 | 2 | Analog Output | `j1` | −100…100 | Gelenk 1 |
 | 3 | Analog Output | `j2` | −100…100 | Gelenk 2 |
-| 4 | Analog Output | `grip` | 0…180 | Greiferwinkel |
+| 4 | Analog Output | `grip` | 80…180 | Greiferwinkel (80 = zu, mechanischer Anschlag) |
 | 5 | Analog Output | `auto` | 0/1 | AUTO-Modus |
 | 6 | Analog Output | `wlan` | 0/1 | **1 = zurück in den WLAN-Modus** |
 | 11–14 | Analog Input | `base_ist`, `j1_ist`, `j2_ist`, `grip_ist` | | Istwerte |
@@ -458,7 +458,7 @@ Wichtig für Automatisierungen:
 - `base`, `j1`, `j2` sind **Geschwindigkeiten** (−100…100), keine Positionen.
   Für „3 Sekunden nach links" also zweimal senden:
   ```bash
-  curl "$BASE/api?auto=0&base=-40"
+  curl "$BASE/api?auto=0&base=-80"
   sleep 3
   curl "$BASE/api?auto=0&base=0"
   ```
@@ -596,7 +596,7 @@ action:
     data: { value: 140 }
   - service: number.set_value
     target: { entity_id: number.0xe8f60afffefd3000_base }
-    data: { value: -40 }
+    data: { value: -80 }
   - delay: "00:00:03"
   - service: number.set_value
     target: { entity_id: number.0xe8f60afffefd3000_base }
@@ -648,10 +648,14 @@ Karte:
 ```yaml
 - type: custom:robotarm-hold-button
   entity: number.0xe8f60afffefd3000_base
-  value: -40
+  value: -80
   name: Basis links
   icon: mdi:rotate-left
 ```
+
+> **Werte:** Basis mit **±80** ansteuern – bei ±40 dreht sie unter Last nicht an.
+> Greifer schließt auf **80**, nicht darunter (mechanischer Anschlag); die
+> Firmware klemmt jeden Wert auf 80…180.
 
 ### 6.6 Optional: über ioBroker (wenn schon vorhanden)
 
@@ -796,7 +800,7 @@ Istwert ist im Stand immer 0.
 | `homeassistant/robotarm-hold-button.js` | Lovelace-Karte „halten = fahren, loslassen = 0" |
 | `homeassistant/dashboard.yaml` | Lovelace-Ansicht für die ioBroker-Brücke |
 | `secrets.h.example` | Vorlage für WLAN-/OTA-Zugang |
-| `firmware/robotarm-v5.2.0-merged.bin` | fertige Firmware zum Flashen (ohne Zugangsdaten); ältere Versionen liegen daneben |
+| `firmware/robotarm-v5.3.0-merged.bin` | fertige Firmware zum Flashen (ohne Zugangsdaten); ältere Versionen liegen daneben |
 | `docs/ui.png` | Screenshot der Web-UI |
 | `docs/adapter-ui.png` | Screenshot der Adapter-Oberfläche |
 | `iobroker-adapter/` | ioBroker-Adapter (UI auf konfigurierbaren Datenpunkten) |
