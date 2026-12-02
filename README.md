@@ -7,6 +7,8 @@ AUTO-Modus, OTA-Update und Zustandsspeicher im NVS.
 
 **Version:** v5.2.0 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
 
+> **Forum-Anleitung (ioBroker):** [L One Roboterarm 2.0 – Einbindung in ioBroker (Zigbee, Web-Adapter, Home Assistant)](https://www.erforscht.com/forum/index.php?thread/503-l-one-roboterarm-2-0-einbindung-in-iobroker-zigbee-web-adapter-home-assistant/)
+
 Zwei Betriebsmodi, umschaltbar ohne Neuflashen:
 **WLAN** (Web-UI + OTA) und **Zigbee** (Endgerät am ioBroker-Zigbee-Adapter).
 
