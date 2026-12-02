@@ -522,15 +522,21 @@ Fertige Vorlagen liegen im Repo:
 
 **Einbauen:**
 
-1. `robotarm.yaml` nach `/config/packages/robotarm.yaml` kopieren
-2. In `configuration.yaml`:
+1. `robotarm.yaml` in den Paketordner kopieren — bei einer Installation mit
+   `homeassistant: packages: !include_dir_named room` ist das
+   `/config/room/robotarm.yaml`, sonst `/config/packages/robotarm.yaml` mit
+   passendem Include in `configuration.yaml`:
    ```yaml
    homeassistant:
      packages:
        robotarm: !include packages/robotarm.yaml
    ```
-3. IP im Paket prüfen (Standard: `http://192.168.178.24:8095`)
-4. Home Assistant neu starten
+2. IP im Paket prüfen (Standard: `http://192.168.178.24:8095`)
+3. Konfiguration prüfen und Home Assistant neu starten:
+   ```bash
+   docker exec homeassistant python -m homeassistant --script check_config -c /config
+   docker restart homeassistant
+   ```
 
 Danach existieren:
 
