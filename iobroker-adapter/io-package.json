@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "robotarm",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "news": {
       "0.3.0": {
         "en": "Configurable port (0 = auto), name per arm, list of arms",

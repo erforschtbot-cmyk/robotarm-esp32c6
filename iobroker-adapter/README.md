@@ -41,6 +41,9 @@ Die Oberfläche läuft danach unter `http://<iobroker-host>:8095/`.
   loslassen setzt den Datenpunkt sofort auf 0
 - Der Greifer bleibt auf dem eingestellten Winkel
 - **AUTO** schaltet den Automatikbetrieb (Basis bleibt dabei stehen)
+- Ein Reglerbefehl schaltet **AUTO vorher ab** (ab Adapter 0.3.1), weil das
+  Gerät Achsbefehle ignoriert, solange `auto=1` gilt — sonst bewegt sich
+  beim Ziehen des Reglers scheinbar nichts
 - **WLAN-MODUS** setzt `wlan = 1`: Das Gerät verlässt das Zigbee-Netz und
   rebootet ins WLAN
 

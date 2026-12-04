@@ -660,6 +660,12 @@ Koppeln, Konverter, Entitäten und `grip = 140` → `grip_ist = 140` laufen.
 
 #### 6.5.1 Skripte anlegen (`homeassistant/z2m-scripts.yaml`)
 
+> **Bei aktivem AUTO laufen diese Skripte ins Leere.** Das Gerät ignoriert
+> Achsbefehle, solange `auto=1` gilt (ab v5.4.3, siehe `docs/auto-mode.md`).
+> Vorher `auto` auf 0 setzen — dafür gibt es das Skript
+> `script.robotarm_auto_aus` bzw. die Entität `number.…_auto`.
+
+
 Zwölf Skripte: Basis/Gelenk 1/Gelenk 2 je links+rechts (2 s Puls, dann 0),
 Greifer auf/zu, AUTO an/aus, Stop, „zurück ins WLAN".
 
@@ -811,6 +817,11 @@ Zigbee-Modus **dieses** ioBroker-Netzes.
 ---
 
 ## 8. ioBroker-Adapter: Web-UI auch im Zigbee-Modus
+
+> **AUTO-Sperre beachten:** Bei `auto=1` ignoriert das Gerät Achsbefehle.
+> Der Adapter (ab 0.3.1) schaltet AUTO bei einem Reglerbefehl selbst ab;
+> Skripte, die direkt auf `base`/`j1`/`j2`/`grip` schreiben, müssen vorher
+> `auto=0` setzen.
 
 Im Zigbee-Modus hat das Gerät kein WLAN und damit keine eigene Web-UI. Damit
 du trotzdem dieselbe Oberfläche bekommst, liegt hier ein kleiner

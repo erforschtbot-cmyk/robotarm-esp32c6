@@ -160,8 +160,19 @@ class RobotArm extends utils.Adapter {
                 val = Math.min(max, Math.max(min, Math.round(val)));
                 writes.push(this.setForeignStateAsync(id, val, false));
             }
-            Promise.all(writes)
-                .then(() => this.sendJson(res, { ok: 1, written: writes.length }))
+            // Seit Firmware v5.4.3 sperrt AUTO die Achsen: ein manueller
+            // Reglerbefehl wird ignoriert, solange auto=1 gilt. Wie in der
+            // Web-UI des Arms schalten wir AUTO deshalb vorher ab - ausser
+            // der Aufruf setzt auto selbst.
+            const wantsAxis = ['base', 'j1', 'j2', 'grip'].some(k => url.searchParams.has(k));
+            const mustDropAuto = wantsAxis && !url.searchParams.has('auto')
+                && Number(this.cache.auto) ? 1 : 0;
+            const chain = mustDropAuto && this.dp.auto
+                ? this.setForeignStateAsync(this.dp.auto, 0, false).then(() => { this.cache.auto = 0; })
+                : Promise.resolve();
+            chain
+                .then(() => Promise.all(writes))
+                .then(() => this.sendJson(res, { ok: 1, written: writes.length, autoOff: mustDropAuto }))
                 .catch(e => {
                     this.log.warn(`Schreiben fehlgeschlagen: ${e.message}`);
                     this.sendJson(res, { ok: 0, error: e.message }, 500);
