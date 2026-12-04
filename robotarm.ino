@@ -53,7 +53,7 @@
 #endif
 
 // ---------------- Pins ----------------
-const char *FW_VERSION = "v5.4.2";
+const char *FW_VERSION = "v5.4.4";
 const int M_PWM = 4, M_DIR = 5;
 const int S_J1  = 6;
 const int S_J2  = 10;
@@ -67,8 +67,8 @@ uint8_t g_mode = MODE_WIFI;
 
 // ---------------- Feste Geschwindigkeiten ----------------
 const int SPEED_BASE = 70;   // %
-const int SPEED_J1   = 80;   // %
-const int SPEED_J2   = 70;   // %
+const int SPEED_J1   = 35;   // % (AUTO-Geschwindigkeit Gelenk 1)
+const int SPEED_J2   = 35;   // % (AUTO-Geschwindigkeit Gelenk 2)
 
 // Base: 8 s = 360° bei 100%  ->  45°/s ; bei 70% = 31.5°/s
 const float BASE_DEG_PER_SEC = 45.0f * 0.70f;
@@ -294,22 +294,21 @@ void switchToMode(uint8_t m) {
   ESP.restart();
 }
 
-void zbManual() {
-  if (g_auto) {
-    g_auto = false;
-    prefs.putBool("auto", false);
-    returning = false;
-    g_inEp = false;
-  }
+// AUTO owns all axes until an explicit auto=0. Ignore even zero/repeated
+// manual writes; do not overwrite the persisted AUTO preference.
+bool zbManual() {
+  if (g_auto) return false;
   g_zbCmdAt = millis();
   g_lastMove = millis();
   g_servoOn = true;
+  g_webHold = false;
+  return true;
 }
 
-void onZbBase(float v) { g_webHold = false; zbManual(); g_base = constrain((int)lroundf(v), -100, 100); applyAll(); }
-void onZbJ1(float v)   { g_webHold = false; zbManual(); g_j1   = constrain((int)lroundf(v), -100, 100); applyAll(); }
-void onZbJ2(float v)   { g_webHold = false; zbManual(); g_j2   = constrain((int)lroundf(v), -100, 100); applyAll(); }
-void onZbGrip(float v) { g_webHold = false; zbManual(); g_grip = constrain((int)lroundf(v), GRIP_MIN, 180); prefs.putInt("grip", g_grip); applyAll(); }
+void onZbBase(float v) { if (!zbManual()) return; g_base = constrain((int)lroundf(v), -100, 100); applyAll(); }
+void onZbJ1(float v)   { if (!zbManual()) return; g_j1   = constrain((int)lroundf(v), -100, 100); applyAll(); }
+void onZbJ2(float v)   { if (!zbManual()) return; g_j2   = constrain((int)lroundf(v), -100, 100); applyAll(); }
+void onZbGrip(float v) { if (!zbManual()) return; g_grip = constrain((int)lroundf(v), GRIP_MIN, 180); prefs.putInt("grip", g_grip); applyAll(); }
 
 void onZbAuto(float v) {
   bool a = v >= 0.5f;
@@ -736,6 +735,7 @@ void handleApi() {
     g_auto = a;
     prefs.putBool("auto", g_auto);
   }
+  // Same AUTO ownership as Zigbee: only auto=0 unlocks manual axes.
   if (!g_auto) {
     if (server.hasArg("base")) g_base = server.arg("base").toInt();
     // hold=1 schickt nur die Web-Oberflaeche; dann gilt der Totmann.

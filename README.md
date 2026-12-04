@@ -5,7 +5,7 @@ TT-Getriebemotor (DRV8833), zwei 360°-Servos als Gelenke und ein 180°-Servo
 als Greifer. Bedienung über eine Web-Oberfläche im WLAN, inklusive
 AUTO-Modus, OTA-Update und Zustandsspeicher im NVS.
 
-**Version:** v5.4.2 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
+**Version:** v5.4.4 · **Zielboard:** ESP32-C6 (getestet mit CH340-Bridge)
 
 > **Schneller machen lassen — auch kostenlos:** Die Anleitung ist so
 > geschrieben, dass eine KI sie abarbeiten kann. ChatGPT-Desktop-App
@@ -31,7 +31,7 @@ Greifer   9G Micro Servo 180°            → GPIO 11
 ```
 
 **Schnellstart:** verkabeln (Abschnitt 2) → fertige
-`firmware/robotarm-v5.4.2-merged.bin` flashen (3.1) → WLAN über den Setup-AP
+`firmware/robotarm-v5.4.4-merged.bin` flashen (3.1) → WLAN über den Setup-AP
 `RobotArm-Setup` einrichten (3.2) → Web-UI auf `http://robotarm.local:8088`.
 Für Zigbee: Converter einbinden, Permit Join öffnen, Button **ZIGBEE-MODUS**
 (Abschnitt 5). Selbst bauen: 3.4.
@@ -131,7 +131,7 @@ kommen.
 
 ### 3.1 Fertige Firmware flashen (ohne Werkzeuge)
 
-Im Repo liegt eine fertige **`firmware/robotarm-v5.4.2-merged.bin`** (4 MB:
+Im Repo liegt eine fertige **`firmware/robotarm-v5.4.4-merged.bin`** (4 MB:
 Bootloader, Partitionstabelle, App). Sie enthält **keine** Zugangsdaten —
 WLAN wird beim ersten Start eingerichtet.
 
@@ -263,6 +263,18 @@ umgedreht (`1500 − Offset` statt `1500 + Offset`).
 Gelenk 1, Gelenk 2 und der Greifer. **Die Basis bleibt immer stehen** — der
 Arm dreht sich im Automatikbetrieb nicht (seit v4.0.2).
 
+**AUTO-Geschwindigkeit:** Gelenk 1 und Gelenk 2 laufen im Automatikbetrieb mit
+maximal **±35 %** (seit v5.4.4, davor 80/70 %). Die Handsteuerung bleibt
+unverändert bei ±100 %.
+
+**AUTO gehört dem Gerät (seit v5.4.3):** Solange `auto=1` gilt, werden Befehle
+auf `base`, `j1`, `j2` und `grip` **ignoriert** — auch `0` und auch ein
+wiederholter Wert. Sie beenden AUTO nicht mehr und ändern die gespeicherte
+Einstellung nicht. Erst `auto=0` gibt die Achsen wieder frei. Das gilt in
+**beiden** Modi (WLAN und Zigbee). Hintergrund: vorher schaltete jeder
+Achsbefehl den Automatikbetrieb still ab, während der Datenpunkt weiter „1"
+zeigte — siehe `docs/auto-mode.md`.
+
 **Energie:** Servo-Pulse werden nach 2,5 s ohne Bewegung abgeschaltet → kein
 Brummen, kein Haltestrom. Der 180°-Greifer ist dann kraftlos (hier
 selbsthemmend, unkritisch).
@@ -370,7 +382,7 @@ Weitere Voraussetzungen:
 | 2 | Analog Output | `j1` | −100…100 | Gelenk 1 |
 | 3 | Analog Output | `j2` | −100…100 | Gelenk 2 |
 | 4 | Analog Output | `grip` | 80…180 | Greiferwinkel (80 = zu, mechanischer Anschlag) |
-| 5 | Analog Output | `auto` | 0/1 | AUTO-Modus |
+| 5 | Analog Output | `auto` | 0/1 | AUTO-Modus; `1` sperrt die Achsen, nur `0` gibt sie frei |
 | 6 | Analog Output | `wlan` | 0/1 | **1 = zurück in den WLAN-Modus** |
 | 11–14 | Analog Input | `base_ist`, `j1_ist`, `j2_ist`, `grip_ist` | | Istwerte |
 
@@ -486,8 +498,9 @@ Wichtig für Automatisierungen:
   sleep 3
   curl "$BASE/api?auto=0&base=0"
   ```
-- Solange AUTO läuft, werden `base`/`j1`/`j2`/`grip` ignoriert. Für manuelle
-  Befehle `auto=0` mitsenden (macht die Web-UI genauso).
+- Solange AUTO läuft, werden `base`/`j1`/`j2`/`grip` ignoriert — in WLAN und
+  Zigbee. Für manuelle Befehle `auto=0` mitsenden (macht die Web-UI genauso).
+  Details und Grenzen: `docs/auto-mode.md`.
 - `auto` und der Greiferwinkel liegen im NVS und überleben einen Neustart.
 
 ### 6.2 ioBroker (javascript-Adapter)
@@ -903,7 +916,7 @@ Istwert ist im Stand immer 0.
 | `homeassistant/robotarm-hold-button.js` | Lovelace-Karte „halten = fahren, loslassen = 0" |
 | `homeassistant/dashboard.yaml` | Lovelace-Ansicht für die ioBroker-Brücke |
 | `secrets.h.example` | Vorlage für WLAN-/OTA-Zugang |
-| `firmware/robotarm-v5.4.2-merged.bin` | fertige Firmware zum Flashen (ohne Zugangsdaten); ältere Versionen liegen daneben |
+| `firmware/robotarm-v5.4.4-merged.bin` | fertige Firmware zum Flashen (ohne Zugangsdaten); ältere Versionen liegen daneben |
 | `docs/ui.png` | Screenshot der Web-UI |
 | `docs/adapter-ui.png` | Screenshot der Adapter-Oberfläche |
 | `iobroker-adapter/` | ioBroker-Adapter (UI auf konfigurierbaren Datenpunkten) |
